@@ -169,7 +169,7 @@ export const PROMPT_HISTORY_PREVIEW_ZH: Record<string, string> = {
 const PROMPT_HISTORY_PREVIEW_CSS = `
 .psp-rail{position:fixed;z-index:60;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:16px;pointer-events:auto}
 /* Portaled into the native TurnNavigator frame: reuse the native column's positioning (right + sticky band) and put the prompt rail directly below it. */
-[class*="_frame"] > .psp-rail{position:absolute;top:calc(100% + 10px);right:0;left:auto;width:100%;max-height:min(420px,calc(var(--turn-rail-band,800px) / 2 - 50% - 16px));overflow:hidden;z-index:auto}
+[class*="_frame"] > .psp-rail{position:absolute;top:calc(100% + 10px);right:0;left:auto;width:100%;max-height:min(420px,calc(var(--turn-rail-band,800px) / 2 - 50% - 16px));overflow:visible;z-index:auto}
 /* DSH 0.3.0 moved the native turn rail from the conversation's right edge to
    its left edge. When the measured frame is on the left, mirror the column:
    ticks grow from the column's left edge, the divider and search control align
