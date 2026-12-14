@@ -75,6 +75,42 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   then `pack:check`.
 - `npm run pack:check`: **82 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
+- Isolated served bundle (5128669): boot graph lists
+  `plugins/??@zephinel/dsh-power-suite/client.js&rev=29bc3dccf100`; installed
+  `lib/client.js` is 980,746 B (sha256 dffe95…), served 980,828 B = installed +
+  82 B source-map trailer; the served text starts with `"use strict";` and has
+  no top-level import/export (classic IIFE); the source map is 1,109,650 B.
+- Client-entry caveat: a long-running GUI that resolved the old `src/client.js`
+  path must be restarted after a client-entry change (the 2026-11-18 restart
+  resolved the observed ES-module boot failure); use an isolated instance when a
+  restart is not possible. The npm artifact is unaffected.
+- `npm run typecheck:browser`: **0** diagnostics — `tsconfig.browser.json` (DOM
+  lib, `types: []`, `dom.d.ts` excluded) now typechecks the real entry, and
+  `--check` is wired into `npm run check`, so the browser profile is a hard gate
+  rather than the earlier report-only ratchet.
+
+- `npm run check` also enforces: **0** `@ts-nocheck`/`@ts-ignore` comments in
+  `src/**`; a **DOM-free Host-only profile** (`tsconfig.host.json`) so the browser
+  shim cannot leak into Host code; and a **built-browser smoke** that executes the
+  shipped `lib/client.js` in a vm, asserts the DSH module id and calls the factory
+  (`inject`/`apply`) — the source e2e bundle alone no longer stands in for the
+  artifact.
+- `npm run check:release`: **PASS** — 75 packaged files installed into a throwaway
+  `$DSH_HOME`; it deletes `lib/` first so `npm pack` must rebuild it through
+  `prepare`, then the packed `lib/` matches the fresh build, every other packed
+  file is byte-identical to the tarball and the checkout, and the mounted `power-suite`
+  Loader row, the boot graph, the served client bundle and clean uninstall pass
+  (requires `dsh` + `pnpm`; intentionally not in CI).
+- `node scripts/release-notes-approval.mjs --verify`: the tagged commit's
+  `Release-Notes-Review: sha256=<hash>` line is required before publishing
+  (covered by `test/release-notes-approval.test.js`).
+
+- Live host: the browser e2e suites ran against **DSH 0.3.0-rc.2**; their dated runs, counts and known live-data failures are under [Browser e2e run records](#browser-e2e-run-records-dated).
+
+## Browser e2e run records (dated)
+
+Dated browser end-to-end run records; historical evidence, not claims about the running host.
+
 - Browser e2e, local only (2026-11-21 run on DSH 0.2.2-rc.5, live GUI; the suites
   need an interactive GUI with live rows):
   * live smoke: `sidebar.e2e.mjs --smoke` **4/4**, `annotation.e2e.mjs --smoke`
@@ -103,6 +139,48 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
     (**58 PASS / 6 SKIP / 9 FAIL**: the same 7, plus `b5-1` and `b5-6`, which the
     same harness ran against that client), so they are live-data failures rather
     than regressions.
+  * 2026-12-14 re-run on **DSH 0.3.0-rc.1** (the host upgrade), after three
+    compatibility fixes: the native-hover-card oracles stopped pinning the shell's
+    CSS-module spelling (`probe.nativeTooltip` and the annotation recipe anchor on
+    the semantic `hoverTitle`/`card` name instead of `_card_`, which the shell
+    renamed to the `kxABTG_card` form), the R2 pin rows stopped asserting the
+    retired figure injection (`r2-1` now proves the shell card stays 244 px and
+    carries no plugin figures, `r2-2` proves the plugin card keeps its three
+    sections), and three real defects the run exposed were fixed: the atmosphere
+    brightness lift no longer lands on the disclosure control (`r3-10`), card rows
+    use the shell project row's 32 px height instead of a stale 34 px
+    (`r3-13`), and a scroll outside or inside a pinned annotation-mode hover card
+    no longer dismisses it (`f4-1`; while a response streams the conversation
+    autoscrolls, which used to close the card). Final numbers across two runs: live full sidebar **59 PASS / 7 SKIP / 7 FAIL**
+    and **57 PASS / 7 SKIP / 9 FAIL** — the same seven live-data rows fail in both
+    (`b1-3`, `b4-0/1/4/5/9/15`, identical on 0.2.2-rc.5), the second adds the known
+    intermittent `c4-2`/`c4-4` bucket-persistence pair — each with one page error
+    from the shell itself (`Session reference "…" is released` while the harness
+    switches Sessions); `--pin` **28 PASS / 0 SKIP / 0 FAIL**, 0 page errors;
+    `annotation.e2e.mjs --scenario 12` **7 PASS / 0 FAIL** (the scenario carrying
+    the native-recipe comparison) and `--smoke` **6 PASS / 0 FAIL**. The
+    sidebar-width suite `--layout` is **12 PASS / 0 FAIL**, 0 page errors: `lw-1`
+    finds the native drag handle and measures the column, the 10-step drag keeps
+    the atmosphere canvas alive without a blank frame (`lw-3`), the width is cached
+    and the client seam reports attached with that width (`lw-4`), a reload
+    restores it (`lw-5`), the Host route round-trips it and a second fresh profile
+    adopts it (`lw-6`), collapse→reopen restores the stored width instead of the
+    native 280 px default (`lw-8`), and cleanup restores the pre-run width
+    (`lw-7`).
+  * 2026-12-15 re-run on **DSH 0.3.0-rc.2** (the host moved again; the only
+    rc.1→rc.2 guide item is the retired Computer-use bundle, which does not touch
+    these plugins): full sidebar **58 PASS / 7 SKIP / 8 FAIL** (the same seven
+    live-data rows plus the intermittent `c4-4`), `--pin` **26 PASS / 2 FAIL**
+    with one subagent child row active (`r3-3` mid-reveal timing sample missing,
+    `r3-8`'s second profile saw an empty card; `r2-*`, `r3-10`, `r3-13`, `r3-14`
+    all pass), `--layout` **12 PASS / 0 FAIL**, `annotation --scenario 12`
+    **7/0/0**, `--smoke` **6/0/0**. A data-starved rc.2 run on the empty card (no
+    subagent child rows) showed 14 failures that every one name the missing child
+    rows (`r3-10`/`r3-13`/`r3-14` included) — the checks are live-data dependent,
+    not regressed by the host upgrade.
+    The private layout-store seat still has the shape the feature attaches to on
+    0.3.0-rc.2 (`create`/`setSidebar`/`subscribe`), and the three docs that pinned
+    the seat to the 0.2.2-rc.5 package now name 0.3.0-rc.2.
 - Earlier evidence (2026-11-18 full runs):
   * update-prompt full: **21/21 PASS** isolated and live.
   * sidebar full (live, after the harness fixes): `b2-3` and `f6-1` are fixed
@@ -146,35 +224,6 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   * Regression guard: the identity extraction briefly broke all click selection
     (unbound DOM `getAttribute`); the new click-select smoke would have caught it
     while the old smoke passed 6/6. Fixed in `bfaf0d4` with a unit regression.
-- Isolated served bundle (5128669): boot graph lists
-  `plugins/??@zephinel/dsh-power-suite/client.js&rev=29bc3dccf100`; installed
-  `lib/client.js` is 980,746 B (sha256 dffe95…), served 980,828 B = installed +
-  82 B source-map trailer; the served text starts with `"use strict";` and has
-  no top-level import/export (classic IIFE); the source map is 1,109,650 B.
-- Client-entry caveat: a long-running GUI that resolved the old `src/client.js`
-  path must be restarted after a client-entry change (the 2026-11-18 restart
-  resolved the observed ES-module boot failure); use an isolated instance when a
-  restart is not possible. The npm artifact is unaffected.
-- `npm run typecheck:browser`: **0** diagnostics — `tsconfig.browser.json` (DOM
-  lib, `types: []`, `dom.d.ts` excluded) now typechecks the real entry, and
-  `--check` is wired into `npm run check`, so the browser profile is a hard gate
-  rather than the earlier report-only ratchet.
-
-- `npm run check` also enforces: **0** `@ts-nocheck`/`@ts-ignore` comments in
-  `src/**`; a **DOM-free Host-only profile** (`tsconfig.host.json`) so the browser
-  shim cannot leak into Host code; and a **built-browser smoke** that executes the
-  shipped `lib/client.js` in a vm, asserts the DSH module id and calls the factory
-  (`inject`/`apply`) — the source e2e bundle alone no longer stands in for the
-  artifact.
-- `npm run check:release`: **PASS** — 75 packaged files installed into a throwaway
-  `$DSH_HOME`; it deletes `lib/` first so `npm pack` must rebuild it through
-  `prepare`, then the packed `lib/` matches the fresh build, every other packed
-  file is byte-identical to the tarball and the checkout, and the mounted `power-suite`
-  Loader row, the boot graph, the served client bundle and clean uninstall pass
-  (requires `dsh` + `pnpm`; intentionally not in CI).
-- `node scripts/release-notes-approval.mjs --verify`: the tagged commit's
-  `Release-Notes-Review: sha256=<hash>` line is required before publishing
-  (covered by `test/release-notes-approval.test.js`).
 
 ## 0.2.0 release (2026-11-19)
 

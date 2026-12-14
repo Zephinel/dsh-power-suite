@@ -6,7 +6,7 @@ English | [中文](README.zh.md)
 
 [![npm version](https://img.shields.io/npm/v/@zephinel/dsh-power-suite?label=npm)](https://www.npmjs.com/package/@zephinel/dsh-power-suite)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2-4f46e5)](https://www.npmjs.com/package/@deepseek-ai/dsh)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0-4f46e5)](https://www.npmjs.com/package/@deepseek-ai/dsh)
 [![ci](https://github.com/Zephinel/dsh-power-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/Zephinel/dsh-power-suite/actions/workflows/ci.yml)
 
 **One plugin that makes DeepSeek Harness (DSH) show the working session, not only the answer.** It augments the native Web shell with a Running & recent panel and activity buckets, a Session artifacts browser, prompt history, draft attachment memory, a multi-image composer gallery, interrupted-session recovery, and point-and-click UI annotation — all as one `power-suite` plugin row.
@@ -120,7 +120,7 @@ npm ci
 npm run check
 ```
 
-**Prerequisites**: DSH 0.2.2 plugin interface, verified against the current **DSH 0.2.2-rc.5** host (smoke and update-prompt suites green; the last recorded green full-suite run predates it, on `0.2.2-rc.1`; later DSH versions unverified), Node.js `>= 22.18` (native TypeScript type stripping for `npm test`; CI runs Node 22 and 24), `pnpm` (used by `dsh plugin add`), Git, and optional Google Chrome for the local browser suites (`node test/browser/sidebar.e2e.mjs --smoke`, `annotation.e2e.mjs --smoke`, `update-prompt.e2e.mjs`).
+**Prerequisites**: DSH 0.3.0 plugin interface, verified against the current **DSH 0.3.0-rc.2** host (re-run after the host moved from rc.1: live full sidebar 58 PASS / 7 SKIP / 8 FAIL — the seven live-data rows plus the intermittent `c4-4`; `--pin` 26 PASS / 2 FAIL with one subagent child active — the two are the timing flake `r3-3` and the data-starved second-profile `r3-8`, while `r3-10`/`r3-13`/`r3-14`/`r2-*` pass; `--layout` sidebar-width 12 PASS / 0 FAIL; `annotation.e2e.mjs --smoke` 6/0/0 and `--scenario 12` 7/0/0; the rc.1 runs were 59/7/7 and 57/7/9), Node.js `^24.22.3 || >=26.13.1` (the DSH 0.3.0 runtime requirement; the repository's own tests need only `>= 22.18` for native TypeScript type stripping, and CI runs Node 24), `pnpm` (used by `dsh plugin add`), Git, and optional Google Chrome for the local browser suites (`node test/browser/sidebar.e2e.mjs --smoke`, `annotation.e2e.mjs --smoke`, `update-prompt.e2e.mjs`).
 
 No runtime dependencies and no watch server: rebuild with `npm run build` (refresh the browser after client changes; reload the plugin or restart `dsh web` after Host changes). Full command table and deployment/release steps: [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md).
 

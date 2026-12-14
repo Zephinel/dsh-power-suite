@@ -8197,11 +8197,12 @@ async function runCrossBranchHovercardCheck(h) {
  * Measure the native DSH session-row hover-preview CARD recipe and the annotation
  * floating tooltip-like surfaces in light and dark themes, then assert they agree.
  *
- * The native target is the shell's hover preview card (`._card_bgejw_9`): it
- * defines `--dsw-hovercard-bg:#2C2C2E` on itself (fixed in BOTH themes), paints
- * `var(--dsw-shadow-lv3)`, and has no border. The class name is discovered from
- * the real stylesheet rule, applied to a temporary probe node, and its computed
- * style is read in both themes (dark = `body[data-ds-dark-theme]`). Our surfaces
+ * The native target is the shell's hover preview card (a CSS-module class such as
+ * `_card_bgejw_9` on 0.2.2 or `kxABTG_card` on 0.3.0): it paints the published
+ * hover-card surface token and `var(--dsw-shadow-lv3)`, and has no border. The class
+ * name is discovered from the real stylesheet rule — matching the semantic `card`
+ * name segment, never a hash spelling — applied to a temporary probe node, and its
+ * computed style is read in both themes (dark = `body[data-ds-dark-theme]`). Our surfaces
  * are the real mounted `.psa-popover`, `.psa-detail-card` and
  * `.psa-note-editor`. Light/dark close-up clips are written when
  * `PSA_HOVERCARD_EVIDENCE_DIR` is set.
@@ -8256,10 +8257,12 @@ async function checkAnnotationHovercardRecipe(h) {
       try { rules = sheet.cssRules } catch { continue }
       for (const rule of rules) {
         const text = rule.cssText || ''
-        if (!text.includes('--dsw-hovercard-bg')) continue
+        if (!/hovercard/i.test(text)) continue
         const selector = rule.selectorText || ''
-        const match = selector.match(/\\.(_card_[A-Za-z0-9_-]+)/)
-        if (match !== null) { className = match[1]; break }
+        for (const name of selector.split('.').slice(1).map((part) => part.split(/[^A-Za-z0-9_-]/)[0])) {
+          if (name.split('_').includes('card')) { className = name; break }
+        }
+        if (className !== null) break
       }
       if (className !== null) break
     }
@@ -8331,10 +8334,12 @@ async function checkAnnotationHovercardRecipe(h) {
         try { rules = sheet.cssRules } catch { continue }
         for (const rule of rules) {
           const text = rule.cssText || ''
-          if (!text.includes('--dsw-hovercard-bg')) continue
+          if (!/hovercard/i.test(text)) continue
           const selector = rule.selectorText || ''
-          const match = selector.match(/\\.(_card_[A-Za-z0-9_-]+)/)
-          if (match !== null) { className = match[1]; break }
+          for (const name of selector.split('.').slice(1).map((part) => part.split(/[^A-Za-z0-9_-]/)[0])) {
+            if (name.split('_').includes('card')) { className = name; break }
+          }
+          if (className !== null) break
         }
         if (className !== null) break
       }
@@ -8425,7 +8430,7 @@ async function checkAnnotationHovercardRecipe(h) {
   // surfaces against that theme's native card instead of hardcoding one color.
   for (const [themeName, measured] of [['light', light], ['dark', dark]]) {
     const native = measured.native
-    assert(native !== null, `the native DSH hover-card rule (--dsw-hovercard-bg) was not found in the ${themeName} theme`)
+    assert(native !== null, `the native DSH hover-card rule (a hover-card surface token on a "card" class) was not found in the ${themeName} theme`)
     assert(native.boxShadow !== 'none', `${themeName}: the native hover card must paint --dsw-shadow-lv3`)
     for (const [surfaceName, surface] of [['popover', measured.popover], ['detailCard', measured.detailCard], ['noteEditor', measured.noteEditor]]) {
       assert(surface !== null, `${surfaceName} is missing in the ${themeName} theme`)

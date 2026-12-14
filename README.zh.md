@@ -6,7 +6,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@zephinel/dsh-power-suite?label=npm)](https://www.npmjs.com/package/@zephinel/dsh-power-suite)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2-4f46e5)](https://www.npmjs.com/package/@deepseek-ai/dsh)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0-4f46e5)](https://www.npmjs.com/package/@deepseek-ai/dsh)
 [![ci](https://github.com/Zephinel/dsh-power-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/Zephinel/dsh-power-suite/actions/workflows/ci.yml)
 
 **一个插件，让 DeepSeek Harness（DSH）不只展示回答，更把整个工作会话摊开在眼前。** 它直接融入原生 Web 界面，提供「运行中与最近」卡片与活跃/非活跃分组、会话产物（Artifacts）浏览、提示历史与草稿附件记忆、多图预览画廊、中断会话恢复以及点选式 UI 元素标注——全部打包为单个 `power-suite` 插件。
@@ -120,7 +120,7 @@ npm ci
 npm run check
 ```
 
-**前置环境**：DSH 0.2.2 插件接口，当前在 **DSH 0.2.2-rc.5** 宿主上验证（smoke 与 update-prompt 套件通过；完整套件最近一次通过的记录来自更早的 `0.2.2-rc.1`；更高版本未验证）、Node.js `>= 22.18`（原生 TypeScript 类型剥离运行 `npm test`，CI 覆盖 Node 22 与 24）、`pnpm`（供 `dsh plugin add` 调用）、Git，以及可选的 Google Chrome（用于运行本地浏览器套件：`node test/browser/sidebar.e2e.mjs --smoke`、`annotation.e2e.mjs --smoke`、`update-prompt.e2e.mjs`）。
+**前置环境**：DSH 0.3.0 插件接口，当前在 **DSH 0.3.0-rc.2** 宿主上验证（宿主从 rc.1 换到 rc.2 后复跑：实机完整侧栏 58 PASS / 7 SKIP / 8 FAIL —— 7 个实时数据行加偶发的 `c4-4`；有一个子代理子行在跑时 `--pin` 26 PASS / 2 FAIL —— 两项分别是时序抖动 `r3-3` 与第二 profile 数据为空的 `r3-8`，`r3-10`/`r3-13`/`r3-14`/`r2-*` 均通过；`--layout` 侧栏宽度 12 PASS / 0 FAIL；`annotation.e2e.mjs --smoke` 6/0/0、`--scenario 12` 7/0/0；rc.1 的两轮是 59/7/7 与 57/7/9）、Node.js `^24.22.3 || >=26.13.1`（DSH 0.3.0 的运行时要求；仓库自身测试只需 `>= 22.18` 的原生 TypeScript 类型剥离，CI 使用 Node 24）、`pnpm`（供 `dsh plugin add` 调用）、Git，以及可选的 Google Chrome（用于运行本地浏览器套件：`node test/browser/sidebar.e2e.mjs --smoke`、`annotation.e2e.mjs --smoke`、`update-prompt.e2e.mjs`）。
 
 无运行时依赖，无独立 watch 服务：修改代码后运行 `npm run build`（浏览器改动刷新页面即可，Host 改动需重载插件或重启 `dsh web`）。完整命令与部署流程见 [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md)。
 

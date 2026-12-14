@@ -1,7 +1,7 @@
 # Continuous integration.
 #
 # Design notes:
-# - `verify` runs on every PR and main push on Node 22 and 24. The job always
+# - `verify` runs on every PR and main push on Node 24. The job always
 #   runs, so a required status check can never be left pending by a path-filtered
 #   run; a cheap `changes` job classifies docs-only changes, which skip the full
 #   gate but still run `npm run check:docs-links` (the one gate a documentation
@@ -100,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [24]
     steps:
       - name: Check out
         uses: actions/checkout@v7

@@ -84,7 +84,7 @@
   "author": "Zephinel <ventugem@gmail.com>",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

@@ -1081,17 +1081,27 @@ const probe = {
       .filter((row) => row.inTree && !row.overlapped)
   },
 
-  /** Native sidebar tooltip (`_card_`) measurement, if present. */
+  /**
+   * Native sidebar tooltip measurement, if present.
+   *
+   * The shell's card carries no stable attribute: its root is a CSS-module
+   * class whose spelling changed between Host releases (`_card_bgejw_9` on
+   * 0.2.2, `kxABTG_card` on 0.3.0). Anchor on the semantic `hoverTitle`
+   * fragment both eras keep, then walk up to the positioned card root, so the
+   * oracle reads the mounted card instead of pinning a hash.
+   */
   nativeTooltip: () => {
     const rect = (el) => {
       const r = el.getBoundingClientRect()
       return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
     }
-    const card = [...document.querySelectorAll('[class*="_card_"]')].find((el) => {
-      const s = getComputedStyle(el)
-      const r = el.getBoundingClientRect()
-      return (s.position === 'fixed' || s.position === 'absolute') && r.width > 20 && r.height > 20
-    })
+    let card = document.querySelector('[class*="hoverTitle"]')
+    while (card !== null) {
+      const s = getComputedStyle(card)
+      const r = card.getBoundingClientRect()
+      if ((s.position === 'fixed' || s.position === 'absolute') && r.width > 20 && r.height > 20) break
+      card = card.parentElement
+    }
     if (!card) return null
     const style = getComputedStyle(card)
     const inner = (sel) => {
@@ -4944,12 +4954,74 @@ async function runAnnotationPinChecks({ page, results, state }) {
     assertEqual(card.pinned, 'true', 'hover card must expose data-psd-pinned="true" while annotation mode is active')
     assertEqual(card.pointerEvents, 'auto', 'annotation mode must make the hover card pointer-interactive')
     // Move the pointer onto the card and keep it there: the card must stay.
-    await page.moveTo(card.rect.left + Math.round(card.rect.width / 2), card.rect.top + 40)
+    const cardPointX = card.rect.left + Math.round(card.rect.width / 2)
+    const cardPointY = card.rect.top + 40
+    await page.moveTo(cardPointX, cardPointY)
     await sleep(700)
     const pinned = await page.eval(probe.hoverCard)
     assert(pinned, 'hover card closed although the pointer moved onto it in annotation mode')
     assertEqual(pinned.pinned, 'true', 'pinned marker disappeared while annotation mode was active')
     state.pinned = pinned
+    // A pinned annotation-mode card is an annotation surface: it must survive a scroll
+    // elsewhere (the conversation autoscrolls while a response streams) and a scroll of
+    // its own content. Both used to dismiss it.
+    const scrollFacts = await page.eval(() => {
+      const chat = document.querySelector('[data-conversation-region="chat"]')
+      let scroller = null
+      let overflow = 0
+      if (chat !== null) {
+        for (const element of chat.querySelectorAll('*')) {
+          if (!(element instanceof HTMLElement)) continue
+          // An overflow:visible wrapper also reports scrollHeight > clientHeight but
+          // scrollTop never moves on it; only a real scroll container counts.
+          const overflowY = getComputedStyle(element).overflowY
+          if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') continue
+          const room = element.scrollHeight - element.clientHeight
+          if (room > overflow && room > 4) { scroller = element; overflow = room }
+        }
+      }
+      const card = document.querySelector('[data-psd-hovercard]')
+      const cardScrollable = card !== null && card.scrollHeight > card.clientHeight + 4
+      // scroll-behavior: smooth would defer the change past a synchronous read.
+      const nudge = (element) => {
+        if (typeof element.scrollTo === 'function') element.scrollTo({ top: element.scrollTop + 1, behavior: 'instant' })
+        else element.scrollTop += 1
+      }
+      let chatMoved = false
+      if (scroller !== null) {
+        const before = scroller.scrollTop
+        nudge(scroller)
+        chatMoved = scroller.scrollTop !== before
+      }
+      let cardMoved = false
+      if (cardScrollable) {
+        const before = card.scrollTop
+        nudge(card)
+        cardMoved = card.scrollTop !== before
+      }
+      // No scrollable transcript right now (a short conversation): deliver a scroll
+      // event from the conversation area instead. The plugin listens on window in
+      // the capture phase, so the dispatched event goes through the same handler.
+      let dispatched = false
+      if (!chatMoved && !cardMoved) {
+        ;(chat ?? document.body).dispatchEvent(new Event('scroll'))
+        dispatched = true
+      }
+      return {
+        chat: scroller !== null,
+        card: cardScrollable,
+        chatMoved,
+        cardMoved,
+        dispatched,
+        detail: { chatClass: scroller === null ? null : String(scroller.className || scroller.tagName).slice(0, 60) },
+      }
+    })
+    assert(scrollFacts.chatMoved || scrollFacts.cardMoved || scrollFacts.dispatched,
+      `f4-1 could not deliver a scroll: chat scroller=${scrollFacts.chat} (moved ${scrollFacts.chatMoved}), card scrollable=${scrollFacts.card} (moved ${scrollFacts.cardMoved}), dispatched=${scrollFacts.dispatched} ${JSON.stringify(scrollFacts.detail)}`)
+    await sleep(320)
+    const survived = await page.eval(probe.hoverCard)
+    assert(survived, `a scroll in the conversation (${scrollFacts.chat}) or inside the card (${scrollFacts.card}) closed the pinned annotation-mode hover card`)
+    assertEqual(survived.pinned, 'true', 'a scroll cleared the pinned marker of the annotation-mode hover card')
     // Leaving the card closes it even in annotation mode.
     await page.moveTo(900, 500)
     await sleep(600)
@@ -6454,7 +6526,10 @@ const probePin = {
 
   /**
    * The **native** sidebar session hover card (the shell `HoverCard`), including the
-   * figure sections the plugin injects through `sidebar.session.row.hover` (R2).
+   * absence tests for the figure injection the plugin used to add through
+   * `sidebar.session.row.hover` (retired by owner decision; R2 asserts none appear).
+   * The finder anchors on the card's own `hoverTitle` descendant, not on the shell's
+   * CSS-module hash, which renamed between host releases.
    */
   nativeCard: () => {
     const rect = (element) => {
@@ -6469,12 +6544,18 @@ const probePin = {
       }
     }
     const text = (node) => (node ? (node.innerText || node.textContent || '').trim() : '')
-    const card = [...document.querySelectorAll('div[class*="_card_"]')].find((element) => {
-      const style = getComputedStyle(element)
-      const r = element.getBoundingClientRect()
-      return style.position === 'fixed' && r.width >= 200 && r.width <= 320 && r.height >= 40
-    })
-    if (card === undefined) return null
+    // Same hash-independent anchor as the b5 oracle: the shell's card class is a
+    // CSS-module hash whose spelling changed between Host releases, while the
+    // semantic `hoverTitle` fragment stayed. Walk up from it to the fixed,
+    // card-sized root (244 px today) instead of matching `_card_`.
+    let card = document.querySelector('[class*="hoverTitle"]')
+    while (card !== null) {
+      const style = getComputedStyle(card)
+      const r = card.getBoundingClientRect()
+      if (style.position === 'fixed' && r.width >= 200 && r.width <= 320 && r.height >= 40) break
+      card = card.parentElement
+    }
+    if (card === null) return null
     const sectionFacts = (section) => ({
       title: text(section.querySelector('.psd-hovercard-section-title')),
       value: text(section.querySelector('.psd-hovercard-section-value')),
@@ -6771,6 +6852,8 @@ const probePin = {
     const titleNode = row.querySelector('.psd-run-title, .psd-child-title')
     return {
       kind,
+      rowClassName: String(row.className || ''),
+      childrenClasses: [...row.children].map((child) => String(child.className || '')),
       title: (titleNode ? (titleNode.innerText || '') : '').trim(),
       pinned: row.getAttribute('data-pinned'),
       hovered: row.matches(':hover'),
@@ -6792,8 +6875,10 @@ const probePin = {
             pointerEvents: getComputedStyle(pin).pointerEvents,
             rect: rectOf(pin)
           },
+      // Content cells only: the row's disclosure control (.psd-run-toggle) and the
+      // childless spacer are siblings of the content, never lifted (R3-10).
       contentFilters: [...row.children]
-        .filter((child) => child instanceof HTMLElement && !child.classList.contains('psd-atmos'))
+        .filter((child) => child instanceof HTMLElement && child.matches('.psd-run-main, .psd-run-tail, .psd-child-main'))
         .map((child) => {
           const style = getComputedStyle(child)
           return {
@@ -6828,7 +6913,7 @@ const probePin = {
       rowBackground: getComputedStyle(row).backgroundColor,
       atmosPresent: row.querySelector('.psd-atmos') !== null,
       contentFilters: [...row.children]
-        .filter((child) => child instanceof HTMLElement && !child.classList.contains('psd-atmos'))
+        .filter((child) => child instanceof HTMLElement && child.matches('.psd-run-main, .psd-run-tail, .psd-child-main'))
         .map((child) => {
           const style = getComputedStyle(child)
           return { className: String(child.className || ''), filter: style.filter }
@@ -8040,7 +8125,7 @@ async function waitCardContentBrightness(page, expected, { timeout = 3000, label
     }
     await sleep(60)
   }
-  throw new Error(`timed out after ${timeout}ms waiting for ${label} (${expected}; last ${short(JSON.stringify(last === null ? null : last.contentFilters), 260)})`)
+  throw new Error(`timed out after ${timeout}ms waiting for ${label} (${expected}; last row ${last === null ? 'n/a' : short(`${last.kind} ${last.rowClassName} children=${JSON.stringify(last.childrenClasses)}`, 200)}; filters ${short(JSON.stringify(last === null ? null : last.contentFilters), 260)})`)
 }
 
 /**
@@ -8655,15 +8740,17 @@ async function runPinChecks({ page, results, state }) {
     return file
   })
 
-  // ---- R2: native sidebar session hover card shows the same figures -----------------------
+  // ---- R2: the native hover card is the shell's own (owner decision: the plugin no longer
+  // ---- injects its figures into it) -------------------------------------------------------
 
-  await results.check('r2-1', 'native sidebar session hover card shows the three figure sections with non-empty titles and values', async () => {
+  await results.check('r2-1', 'native session hover card keeps its 244 px frame and carries no plugin figures', async () => {
     const live = await readLiveSnapshot(page)
     assert(live.ok, `the dynamic-Workspaces live seat is unavailable: ${short(live.reason || 'unknown')}`)
     const cardTitles = await mainRowTitles(page)
     // With a non-empty Host pinned prefix the default card view is pinned-only; prefer
     // unpinned (running/recent) rows as the native-hover candidates, then fall back to
-    // pinned rows. Everything is probed with a cold-read wait anyway.
+    // pinned rows. Every candidate has real activity, so a cold projection read is what the
+    // retired injection would have turned into a figure block.
     const pinNow = await readCardPinState(page)
     const unpinnedTitles = new Set(pinNow.rows.filter((row) => row.pinned !== 'true').map((row) => row.title))
     const orderedTitles = [
@@ -8681,7 +8768,7 @@ async function runPinChecks({ page, results, state }) {
       candidates.push({ id, title })
       if (candidates.length >= PIN_ROW_ATTEMPTS) break
     }
-    assert(candidates.length > 0, 'no card main row maps to a live Session id through the test seam; cannot pick a native row with real activity')
+    assert(candidates.length > 0, 'no card main row maps to a live Session id through the test seam; cannot hover a native row')
     const attempts = []
     for (const candidate of candidates) {
       const row = await ensureNativeRowForSession(page, candidate.id)
@@ -8689,121 +8776,65 @@ async function runPinChecks({ page, results, state }) {
         attempts.push(`${candidate.id.slice(0, 8)}… "${short(candidate.title, 26)}": native row not rendered/visible`)
         continue
       }
-      let card = await openNativeHoverCard(page, row, { attempts: 1, timeoutMs: 4200 })
+      const card = await openNativeHoverCard(page, row, { attempts: 2, timeoutMs: 4400 })
       if (card === null) {
         attempts.push(`${candidate.id.slice(0, 8)}… "${short(candidate.title, 26)}": native hover card did not open`)
         await page.moveTo(900, 500)
         await sleep(300)
         continue
       }
-      // Cold projection values fill in asynchronously after the slot's one-shot read.
-      const deadline = Date.now() + 9000
-      while (Date.now() < deadline && (card.figuresWrapper === null || card.figuresWrapper.sectionCount < 3)) {
-        await sleep(250)
-        const next = await page.eval(probePin.nativeCard)
-        if (next === null) {
-          card = await openNativeHoverCard(page, row, { attempts: 1, timeoutMs: 3800 })
-          if (card === null) break
-        } else {
-          card = next
-        }
-        if (card !== null && card.figuresWrapper !== null && card.figuresWrapper.sectionCount >= 3) break
-      }
-      if (card === null) {
-        attempts.push(`${candidate.id.slice(0, 8)}… "${short(candidate.title, 26)}": native hover card closed while waiting for the figures`)
-        continue
-      }
-      if (card.figuresWrapper === null || card.figuresWrapper.sectionCount < 3) {
-        attempts.push(`${candidate.id.slice(0, 8)}… "${short(candidate.title, 26)}": ${card.figuresWrapper === null ? 'no [data-psd-native-figures] wrapper' : `${card.figuresWrapper.sectionCount} section(s)`}`)
-        await page.moveTo(900, 500)
-        await sleep(300)
-        continue
-      }
-      assertSectionTitlesAndValues(card.wrapperSections, 'native session hover card')
-      assertEqual(card.sectionsOutsideWrapper, 0, 'every native figure section must live inside [data-psd-native-figures]')
-      assertEqual(card.insideRunningCard, false, 'the native hover card must not be inside [data-psd-hovercard]')
-      assertEqual(card.figuresWrapper.afterTime, true, 'the figure wrapper must sit after the native relative-time line')
-      assertEqual(card.figuresWrapper.beforeStatus, true, 'the figure wrapper must sit before the first native status line')
-      assert(card.content !== null && card.content.width >= 200, `the native hover content could not be measured (${short(JSON.stringify(card.content), 120)})`)
-      state.r2Native = {
-        id: candidate.id,
-        title: candidate.title,
-        rowKey: row.key,
-        card,
-        sections: card.wrapperSections,
-        categories: card.wrapperSections.map((section) => sectionCategory(section.title)),
-      }
+      // Give a cold projection the same window the retired injection check allowed, then
+      // re-read: the shell card must not grow, and no plugin figure may appear in it.
+      await sleep(900)
+      const later = await page.eval(probePin.nativeCard)
+      const measured = later === null ? card : later
+      assertEqual(measured.width, '244px', `native hover card width must stay 244 px, got ${measured.width}`)
+      assertEqual(measured.rect.width, 244, `native hover card rendered width must be 244 px, got ${measured.rect.width}`)
+      assert(measured.content !== null, 'the native hover content was not found')
+      assertNear(measured.content.width, 212, 1, `native hover card content width must stay 212 px, got ${measured.content.width}`)
+      assertEqual(measured.padding, '12px 16px', `native hover card padding must stay 12px 16px, got ${measured.padding}`)
+      assert(measured.title.length > 0, 'the native hover card lost its own title line')
+      assertEqual(measured.insideRunningCard, false, 'the native hover card must not be inside [data-psd-hovercard]')
+      assertEqual(measured.figuresWrapper, null, 'the plugin must not inject a figure wrapper into the native hover card')
+      assertEqual(measured.wrapperSections.length, 0, 'the native hover card must show no plugin figure sections')
+      assertEqual(measured.sectionsOutsideWrapper, 0, 'no plugin figure section may appear anywhere in the native hover card')
+      state.r2Native = { id: candidate.id, title: candidate.title, rowKey: row.key, card: measured }
       if (state.shotsEnabled) {
         const file = await writeClipShot(page, 'pin-r2-native-hover', {
-          x: card.rect.left - 12,
-          y: card.rect.top - 12,
-          width: card.rect.width + 24,
-          height: card.rect.height + 24,
+          x: measured.rect.left - 12,
+          y: measured.rect.top - 12,
+          width: measured.rect.width + 24,
+          height: measured.rect.height + 24,
         })
         if (file !== null) state.screenshots.push(file)
       }
       await page.moveTo(900, 500)
       await sleep(300)
-      return `${candidate.id.slice(0, 8)}… "${short(candidate.title, 34)}": ${card.wrapperSections.map((section) => `${section.title} = ${section.value}`).join(' | ')}`
+      return `${candidate.id.slice(0, 8)}… "${short(candidate.title, 34)}": ${measured.rect.width}x${measured.rect.height} shell card, no plugin figures`
     }
-    throw new Error(`no native session hover card rendered the three figure sections; probes: ${attempts.join('; ')}`)
+    throw new Error(`no native session hover card could be measured; probes: ${attempts.join('; ')}`)
   })
 
-  await results.check('r2-2', 'running-card hover card renders the same section label set (alignment oracle)', async () => {
-    assert(state.r2Native !== undefined, 'the native figure card was not measured (r2-1 failed first)')
-    const native = state.r2Native
+  await results.check('r2-2', 'the running card keeps its three figure sections with non-empty titles and values', async () => {
+    assert(state.r2Native !== undefined, 'the native hover card was not measured (r2-1 failed first)')
     const titles = await mainRowTitles(page)
+    // Prefer the row r2-1 measured, so the figures describe the Session whose native card was
+    // just confirmed to carry none.
+    const order = [state.r2Native.title, ...titles.filter((title) => title !== state.r2Native.title)]
     let opened = null
     let matchedTitle = null
-    const exactTitle = titles.find((title) => title === native.title)
-    if (exactTitle !== undefined) {
-      opened = await openHoverCard(page, 'parent', exactTitle)
-      if (opened !== null) matchedTitle = exactTitle
-    }
-    if (opened === null) {
-      for (const title of titles.slice(0, 4)) {
-        const attempt = await openHoverCard(page, 'parent', title)
-        if (attempt !== null && attempt.card.sections.length === 3) {
-          opened = attempt
-          matchedTitle = title
-          break
-        }
+    for (const title of order.slice(0, 5)) {
+      const attempt = await openHoverCard(page, 'parent', title)
+      if (attempt !== null && attempt.card.sections.length === 3) {
+        opened = attempt
+        matchedTitle = title
+        break
       }
     }
     assert(opened !== null, 'the plugin hover card did not render three figure sections on any card main row')
     const card = opened.card
-    const categories = assertSectionTitlesAndValues(card.sections, 'running-card hover card')
-    const nativeCategories = native.categories
-    assert(categories.slice().sort().join(',') === nativeCategories.slice().sort().join(','),
-      `figure section label categories differ (running card ${JSON.stringify(card.sections.map((section) => section.title))} vs native ${JSON.stringify(native.sections.map((section) => section.title))})`)
-    const sameSession = matchedTitle === native.title
-    let valueMode = 'same-session exact'
-    if (sameSession) {
-      assertEqual(JSON.stringify(card.sections.map((section) => section.title)),
-        JSON.stringify(native.sections.map((section) => section.title)),
-        'the same Session must render identical section titles in both hover cards')
-      const exactValues = JSON.stringify(card.sections.map((section) => [section.value, section.rows])) ===
-        JSON.stringify(native.sections.map((section) => [section.value, section.rows]))
-      if (exactValues) {
-        valueMode = 'same-session exact values'
-      } else {
-        // A live/running Session's projections advance between the two hover reads, so the
-        // numbers can legitimately drift while the label structure stays identical. Require
-        // the same per-section row key sets and non-empty values, and record the drift.
-        valueMode = 'same-session label structure (live projection drift accepted)'
-        for (let index = 0; index < card.sections.length; index += 1) {
-          const liveSection = native.sections[index]
-          assertEqual(JSON.stringify(card.sections[index].rows.map((row) => row.key)),
-            JSON.stringify(liveSection.rows.map((row) => row.key)),
-            `section "${card.sections[index].title}" must keep the same row labels in both hover cards`)
-          assert(card.sections[index].value.length > 0 && liveSection.value.length > 0, 'section headline values must stay non-empty')
-          for (const row of card.sections[index].rows) assert(row.value.length > 0, `row "${row.key}" must stay non-empty`)
-          for (const row of liveSection.rows) assert(row.value.length > 0, `row "${row.key}" must stay non-empty`)
-        }
-        log(`r2-2: live projection drift between the two hover reads (accepted; labels/structure identical): card ${short(JSON.stringify(card.sections.map((section) => section.value)), 160)} vs native ${short(JSON.stringify(native.sections.map((section) => section.value)), 160)}`)
-      }
-    }
-    state.r2Card = { title: matchedTitle, sameSession, valueMode, sections: card.sections }
+    assertSectionTitlesAndValues(card.sections, 'running-card hover card')
+    state.r2Card = { title: matchedTitle, sections: card.sections }
     if (state.shotsEnabled) {
       const file = await writeClipShot(page, 'pin-r2-card-hover', {
         x: card.rect.left - 8,
@@ -8814,45 +8845,9 @@ async function runPinChecks({ page, results, state }) {
       if (file !== null) state.screenshots.push(file)
     }
     await resetPointer(page)
-    return `${sameSession ? 'same Session' : 'label-set fallback'} (${valueMode}): running card ${JSON.stringify(card.sections.map((section) => section.title))} matches native ${JSON.stringify(native.sections.map((section) => section.title))}`
+    return `${matchedTitle === state.r2Native.title ? 'the r2-1 Session' : 'fallback row'} running card: ${card.sections.map((section) => `${section.title} = ${section.value}`).join(' | ')}`
   })
 
-  await results.check('r2-3', 'native hover card keeps its 244 px frame and native child order (no layout regression)', async () => {
-    assert(state.r2Native !== undefined, 'the native figure card was not measured (r2-1 failed first)')
-    const native = state.r2Native
-    const row = await ensureNativeRowForSession(page, native.id)
-    assert(row !== null, `the native row for ${native.id} is no longer visible`)
-    const card = await openNativeHoverCard(page, row, { attempts: 2, timeoutMs: 4400 })
-    assert(card !== null, 'the native hover card did not reopen for the layout check')
-    assertEqual(card.width, '244px', `native hover card width must stay 244 px, got ${card.width}`)
-    assertEqual(card.rect.width, 244, `native hover card rendered width must be 244 px, got ${card.rect.width}`)
-    assert(card.content !== null, 'the native hover content was not found')
-    assertNear(card.content.width, 212, 1, `native hover card content width must stay 212 px, got ${card.content.width}`)
-    assertEqual(card.padding, '12px 16px', `native hover card padding must stay 12px 16px, got ${card.padding}`)
-    assert(card.figuresWrapper !== null, 'the injected figure wrapper disappeared on reopen')
-    assertEqual(card.figuresWrapper.afterTime, true, 'the figure wrapper is not after the native hover time line')
-    assertEqual(card.figuresWrapper.beforeStatus, true, 'the figure wrapper is not before the native status line')
-    const figureIndex = card.children.findIndex((child) => child.containsFigures)
-    const timeIndex = card.children.findIndex((child) => /hoverTime/.test(child.className))
-    const statusIndex = card.children.findIndex((child) => /hoverStatus/.test(child.className))
-    assert(figureIndex >= 0 && timeIndex >= 0 && statusIndex >= 0,
-      `the native hover card lost its native children (${short(JSON.stringify(card.children), 260)})`)
-    assert(figureIndex > timeIndex && figureIndex < statusIndex,
-      `the figure wrapper must stay between the native time and status lines (children ${short(JSON.stringify(card.children.map((child) => child.containsFigures ? 'figures' : child.className)), 260)})`)
-    assertEqual(card.title, native.card.title, 'the native hover title changed when the figures were injected')
-    if (state.shotsEnabled) {
-      const file = await writeClipShot(page, 'pin-r2-native-layout', {
-        x: card.rect.left - 12,
-        y: card.rect.top - 12,
-        width: card.rect.width + 24,
-        height: card.rect.height + 24,
-      })
-      if (file !== null) state.screenshots.push(file)
-    }
-    await page.moveTo(900, 500)
-    await sleep(300)
-    return `244 px frame / ${card.content.width} px content, padding ${card.padding}, wrapper between native time and status (cards children: ${card.children.map((child) => child.containsFigures ? 'figures' : child.className.split('_').pop()).join(' > ')})`
-  })
 
   await results.check('r2-4', 'a blank Session shows no figure sections in its native hover card', async () => {
     assert(state.sessionId, 'the smoke pass did not record a blank Session id')

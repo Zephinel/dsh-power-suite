@@ -430,7 +430,7 @@ export function createDynamicWorkspacesInstaller(deps: DynamicWorkspacesDeps): D
 
     const DW_CSS = `
 .psd-panel-slot{flex:none;min-width:0;display:block}
-.psd-panel{--psd-lead-col:16px;--psd-tail-col:46px;--psd-chevron-col:24px;--psd-row-h:34px;margin:2px 8px 6px;border:0;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.psd-panel{--psd-lead-col:16px;--psd-tail-col:46px;--psd-chevron-col:24px;--psd-row-h:32px;margin:2px 8px 6px;border:0;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
 .psd-panel-head{display:flex;align-items:center;gap:2px;padding:2px 12px 2px 2px}
 .psd-panel-toggle{appearance:none;display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;height:30px;box-sizing:border-box;padding:0 8px 0 28px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:var(--dsw-font-xs-13-font-size,13px);line-height:var(--dsw-font-xs-13-line-height,20px);font-weight:500;text-align:left;cursor:pointer}
 .psd-panel-toggle:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -457,8 +457,8 @@ export function createDynamicWorkspacesInstaller(deps: DynamicWorkspacesDeps): D
 .psd-panel-empty{padding:6px 10px 8px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:17px;display:flex;flex-direction:column;gap:2px}
 .psd-panel-empty strong{color:var(--dsw-alias-label-secondary);font-weight:500}
 .psd-item{display:flex;flex-direction:column;min-width:0}
-.psd-run{position:relative;display:flex;align-items:center;gap:2px;min-width:0;min-height:var(--psd-row-h,34px);padding:0 8px 0 7px;border-radius:var(--dsw-radius-md,8px);cursor:pointer}
-.psd-run-main{appearance:none;display:flex;flex:0 1 auto;box-sizing:border-box;min-width:0;min-height:var(--psd-row-h,34px);max-width:calc(100% - var(--psd-lead-col,16px) - var(--psd-tail-col,46px) - 8px);align-items:center;gap:0;padding:4px 10px 4px 0;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.psd-run{position:relative;display:flex;align-items:center;gap:2px;min-width:0;min-height:var(--psd-row-h,32px);padding:0 8px 0 7px;border-radius:var(--dsw-radius-md,8px);cursor:pointer}
+.psd-run-main{appearance:none;display:flex;flex:0 1 auto;box-sizing:border-box;min-width:0;min-height:var(--psd-row-h,32px);max-width:calc(100% - var(--psd-lead-col,16px) - var(--psd-tail-col,46px) - 8px);align-items:center;gap:0;padding:4px 10px 4px 0;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 /* The hover surface covers the whole row like the native sidebar rows (user
    request); the old content-paced inner pill highlighted only the title. It is
    the row's ONLY hover surface: no control inside it paints a second block
@@ -564,8 +564,8 @@ html[data-input-modality='keyboard'] .psd-run[data-pinned='true']:focus-within{b
 .psd-run-toggle[aria-expanded='true'] .psd-triangle{transform:rotate(90deg)}
 .psd-run-lead-spacer{flex:none;width:var(--psd-lead-col,16px)}
 .psd-children{position:relative;display:flex;flex-direction:column;gap:5px;margin:4px 0 6px 32.5px;padding-left:9px;border-left:1px solid var(--dsw-alias-border-l2)}
-.psd-child{position:relative;display:flex;align-items:center;gap:2px;min-width:0;min-height:var(--psd-row-h,34px);padding:0 8px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:var(--dsw-font-xs-13-font-size,13px);line-height:18px;text-align:left;cursor:pointer}
-.psd-child-main{appearance:none;display:flex;flex:0 1 auto;box-sizing:border-box;min-width:0;min-height:var(--psd-row-h,34px);max-width:calc(100% - var(--psd-tail-col,46px) - 4px);align-items:center;gap:7px;padding:3px 8px 3px 10.5px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.psd-child{position:relative;display:flex;align-items:center;gap:2px;min-width:0;min-height:var(--psd-row-h,32px);padding:0 8px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:var(--dsw-font-xs-13-font-size,13px);line-height:18px;text-align:left;cursor:pointer}
+.psd-child-main{appearance:none;display:flex;flex:0 1 auto;box-sizing:border-box;min-width:0;min-height:var(--psd-row-h,32px);max-width:calc(100% - var(--psd-tail-col,46px) - 4px);align-items:center;gap:7px;padding:3px 8px 3px 10.5px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .psd-child:hover{background-color:var(--dsw-alias-interactive-bg-hover)}
 html[data-input-modality='keyboard'] .psd-child:focus-within{background-color:var(--dsw-alias-interactive-bg-hover)}
 .psd-child::before{content:'';position:absolute;left:-10px;top:50%;width:14px;height:1px;background:var(--dsw-alias-border-l2);pointer-events:none}
@@ -737,14 +737,19 @@ html[data-input-modality='keyboard'] .psd-child.psd-child-current:focus-within{b
    the background). Atmosphere rows sit slightly brighter than plain rows while
    highlighted, and hover/focus lifts them one more step; the filter brightens
    the real text and SVG glyphs uniformly in both themes (white text clamps,
-   grey icons/numbers gain contrast on the rainbow). */
-.psd-run-current > *:not(.psd-atmos),.psd-child-current > *:not(.psd-atmos),[data-psd-current-session='true'] > *:not([data-psd-atmos]),[data-psd-current-workspace='true'] > *:not([data-psd-atmos]){filter:brightness(1.15);transition:filter 140ms var(--ds-ease-in-out,ease)}
-.psd-run-current:hover > *:not(.psd-atmos),.psd-child-current:hover > *:not(.psd-atmos),[data-psd-current-session='true']:hover > *:not([data-psd-atmos]),[data-psd-current-workspace='true']:hover > *:not([data-psd-atmos]){filter:brightness(1.5)}
+   grey icons/numbers gain contrast on the rainbow).
+   The lift targets the row's CONTENT cells, never every child: the card row's
+   disclosure triangle (.psd-run-toggle) is a direct child and a control, so a
+   child-wide selector gave that one control its own brightness step while the
+   pin, the "…" trigger and New session (nested inside the lifted tail cell)
+   kept none — the stacked-highlight defect the R3-10 oracle measures. */
+.psd-run-current > :is(.psd-run-main,.psd-run-tail),.psd-child-current > :is(.psd-child-main,.psd-run-tail),[data-psd-current-session='true'] > *:not([data-psd-atmos]),[data-psd-current-workspace='true'] > *:not([data-psd-atmos]){filter:brightness(1.15);transition:filter 140ms var(--ds-ease-in-out,ease)}
+.psd-run-current:hover > :is(.psd-run-main,.psd-run-tail),.psd-child-current:hover > :is(.psd-child-main,.psd-run-tail),[data-psd-current-session='true']:hover > *:not([data-psd-atmos]),[data-psd-current-workspace='true']:hover > *:not([data-psd-atmos]){filter:brightness(1.5)}
 /* The focus half is keyboard-only, like the shell's own focus surfaces: a mouse
    click on a current-row control must not leave the whole row brightened. */
-html[data-input-modality='keyboard'] .psd-run-current:focus-within > *:not(.psd-atmos),
-html[data-input-modality='keyboard'] .psd-child-current:focus-within > *:not(.psd-atmos){filter:brightness(1.5)}
-@media (prefers-reduced-motion: reduce){.psd-run-current > *:not(.psd-atmos),.psd-child-current > *:not(.psd-atmos),[data-psd-current-session='true'] > *:not([data-psd-atmos]),[data-psd-current-workspace='true'] > *:not([data-psd-atmos]){transition:none}}
+html[data-input-modality='keyboard'] .psd-run-current:focus-within > :is(.psd-run-main,.psd-run-tail),
+html[data-input-modality='keyboard'] .psd-child-current:focus-within > :is(.psd-child-main,.psd-run-tail){filter:brightness(1.5)}
+@media (prefers-reduced-motion: reduce){.psd-run-current > :is(.psd-run-main,.psd-run-tail),.psd-child-current > :is(.psd-child-main,.psd-run-tail),[data-psd-current-session='true'] > *:not([data-psd-atmos]),[data-psd-current-workspace='true'] > *:not([data-psd-atmos]){transition:none}}
 /* Native sidebar rows' action buttons keep only the transparent-background
    suppression inside the rainbow rectangle (they must not stack a block on the
    row surface). They get no extra brightness step either: the row-level
@@ -2477,6 +2482,17 @@ interface PanelWheelEvent {
       React.useEffect(() => {
         if (hover === null) return undefined
         const dismiss = () => setHover(null)
+        // A pinned annotation-mode card is an annotation surface: scrolling
+        // elsewhere (the conversation autoscrolls while a response streams) must
+        // not unpin it. A scroll inside the card scrolls its own content and never
+        // dismisses it in either mode. A resize still always dismisses (the anchor
+        // the card was measured against may have moved).
+        const dismissFromScroll = (event: Event) => {
+          const card = hoverCardRef.current
+          if (card instanceof HTMLElement && event.target instanceof Node && card.contains(event.target)) return
+          if (annotationActive) return
+          setHover(null)
+        }
         const onKeyDown = (event: KeyboardEvent) => {
           if (event.key !== 'Escape') return
           event.preventDefault()
@@ -2484,14 +2500,14 @@ interface PanelWheelEvent {
           dismiss()
         }
         window.addEventListener('keydown', onKeyDown, true)
-        window.addEventListener('scroll', dismiss, true)
+        window.addEventListener('scroll', dismissFromScroll, true)
         window.addEventListener('resize', dismiss)
         return () => {
           window.removeEventListener('keydown', onKeyDown, true)
-          window.removeEventListener('scroll', dismiss, true)
+          window.removeEventListener('scroll', dismissFromScroll, true)
           window.removeEventListener('resize', dismiss)
         }
-      }, [hover])
+      }, [hover, annotationActive])
       // Native-style right-edge fade: mask a row title only while it actually
       // overflows its fixed column, so a short title never loses its last glyphs
       // to the gradient. Runs after every render (row titles/time update live).
