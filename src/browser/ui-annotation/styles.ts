@@ -13,11 +13,11 @@
 export const ANNOTATION_CSS = `
 [data-psa-frame="true"]{transition:padding-right .18s ease}
 @media (prefers-reduced-motion:reduce){[data-psa-frame="true"]{transition:none}}
-html[data-psa-active="true"] [data-psp-rail],
-html[data-psa-active="true"] [data-psp-search-card],
-html[data-psa-active="true"] [data-psp-preview-card],
-html[data-psa-active="true"] [data-psp-rail-divider],
-html[data-psa-active="true"] [data-psp-search-toggle]{display:none!important}
+/* The prompt-history rail used to be hidden here while annotation mode was on:
+   both lived on the conversation's right edge. DSH 0.3.0 moved the native turn
+   rail (and the prompt-history rail inside its frame) to the left edge, so the
+   two surfaces no longer overlap and the prompt-history rail stays visible and
+   annotatable while the mode is active. */
 /* F4 (annotation side, D3): while the mode is on, the dynamic-workspaces
    hover card becomes hit-testable and sits above page content but below the
    annotation paint layer (z=150). The pin/lifetime behavior itself is owned by

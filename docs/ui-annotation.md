@@ -165,11 +165,12 @@ in a strip freed from the right edge instead of covering the conversation.
   internally and directly displays the managed annotation list (filter chips,
   list toolbar, singles/group cards) with the two-action footer below — there is
   no separate status screen or wide drawer over the canvas.
-- While annotation mode is active, the whole prompt-history rail family from
-  this same plugin ([prompt-history.md](prompt-history.md)) is hidden — the rail,
-  its search card, hover preview card, divider, and search toggle — so the two
-  right-edge surfaces cannot overlap. Normal (annotation-off) mode is
-  unaffected.
+- While annotation mode is active, the prompt-history rail family from this same
+  plugin ([prompt-history.md](prompt-history.md)) stays visible and annotatable.
+  It used to be hidden in this mode because both surfaces shared the
+  conversation's right edge; DSH 0.3.0 moved the native turn rail (and the
+  prompt-history rail inside its frame) to the left edge, so it no longer
+  overlaps the annotation surface.
 - **Exit** the mode with the rail's exit control (header X or footer Cancel
   Annotation), or Esc. The original layout comes back exactly: the frame's
   previous inline `padding-right` and rail-width property are restored, or

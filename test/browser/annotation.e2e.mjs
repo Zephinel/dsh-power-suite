@@ -1221,7 +1221,7 @@ async function runSmoke({ page, results, state }) {
     return `${buffer.length} bytes -> ${state.smokeShot}`
   })
 
-  await results.check('smoke-6', 'feature surface: rail under shell overlay, one launcher, prompt rail hidden', async () => {
+  await results.check('smoke-6', 'feature surface: rail under shell overlay, one launcher, prompt rail stays visible', async () => {
     const launcher = await page.findRect('[data-psa-launcher]')
     assert(launcher, 'launcher not found: the injected client does not mount the annotation surface')
     await page.clickAt(launcher.x, launcher.y)
@@ -1349,11 +1349,10 @@ async function runSmoke({ page, results, state }) {
       assert(false, `annotation rail overlay shadow still contains a 0/0/0 ring layer: ${probe.railShadow}`)
     }
     assertEqual(probe.launchers, 1, `expected exactly one launcher, got ${probe.launchers}`)
-    assert(probe.stylesheetHasPromptRailRule, 'annotation stylesheet is missing the hidden prompt-history rail rule')
     if (probe.pspRail) {
-      assertEqual(probe.pspDisplay, 'none', 'the native prompt-history rail is visible while the mode is active')
+      assert(probe.pspDisplay !== 'none', 'the prompt-history rail must stay visible while annotation mode is active (it is on the left edge since DSH 0.3.0, away from the annotation rail)')
     }
-    return `rail inside [data-shell-overlay], launcher ×${probe.launchers}, prompt rail ${probe.pspRail ? `display=${probe.pspDisplay}` : 'absent (hidden rule present)'}; ${clickSelect}`
+    return `rail inside [data-shell-overlay], launcher ×${probe.launchers}, prompt rail ${probe.pspRail ? `display=${probe.pspDisplay}` : 'absent (no prompts in this session)'}; ${clickSelect}`
   })
 }
 

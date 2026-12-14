@@ -116,8 +116,11 @@ flips toward the transcript (8 px from the button on its column side):
 ![Prompt-history rail with the search card open beside the magnifier](assets/prompt-history-search.png)
 
 While UI-element annotation is active, the whole prompt-history rail family
-(rail, search card, hover preview card, divider, and search toggle) is hidden so
-the two rail-edge surfaces cannot overlap; normal mode is unaffected.
+(rail, search card, hover preview card, divider, and search toggle) stays visible
+and annotatable. It used to be hidden in that mode because both surfaces shared
+the conversation's right edge; DSH 0.3.0 moved the native turn rail (with the
+prompt-history rail inside its frame) to the left edge, so they no longer
+overlap.
 
 The rail and the keyboard recall share one source, so both see the same
 human-only prompts and the same 500-entry cap. The rail refetches per Session
