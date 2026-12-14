@@ -3,7 +3,7 @@
 A DSH Power Suite feature with two surfaces over the same Session history. The
 configured modifier + **↑ / ↓** in the composer walks through the prompts you
 already sent in this Session, shell-style. A vertical **history rail** at the
-conversation's right edge lists the same prompts as tick marks, with a full-text
+conversation's turn-rail column (the left edge on DSH 0.3.0; the right edge on earlier hosts) lists the same prompts as tick marks, with a full-text
 hover preview, an inline search, and click-to-copy. Both read the Session log, so
 prompts from earlier pages of a long Session are included.
 
@@ -33,11 +33,16 @@ send, so your own new prompt is recallable immediately.
 
 The rail renders **inside the native Session-history turn-rail frame**, directly
 below its marks and sharing its column, instead of being positioned as a separate
-fixed overlay. The shell owns that frame's right edge, sticky band, dock/sidebar
+fixed overlay. The shell owns that frame's side, sticky band, dock/sidebar
 drag tracking and narrow-container hiding, so the prompt rail inherits all of
 them with no JavaScript position updates (native CSS puts it at the column's
-`right: 0` and `top: calc(100% + 10px)` with the native band height). A
-horizontal divider (a 32 x 1 px line, right-aligned on that column) separates
+edge and `top: calc(100% + 10px)` with the native band height). DSH 0.3.0 moved
+that frame from the conversation's right edge to its left edge, so the
+prompt-history rail measures which side the native frame sits on
+(`data-psp-side="left" | "right"`) and mirrors itself: on the left side its
+ticks grow rightward from the column's left edge, the divider is left-aligned
+and the search control overhangs the left edge. A horizontal divider
+(a 32 x 1 px line, aligned on the column's outer edge) separates
 the native rail from the prompt marks. The hover preview and search cards still
 portal to the page body because the native frame is transformed/contained, and
 they remain viewport-fixed. The composer dock slot only supplies the
@@ -50,11 +55,12 @@ one-turn Session keeps the keyboard recall but has no rail).
 ![Prompt-history rail below the native turn rail, with a full-text preview card](assets/prompt-history-preview.png)
 
 - **Marks**: the prompts are native-style tick marks — 20 x 2 px, radius 2,
-  right-aligned on the native turn-rail column, resting at 60 % width
+  aligned on the native turn-rail column's outer edge (left on DSH 0.3.0, right
+  before), resting at 60 % width
   (`scaleX(0.6)`) in the border colour. Hovering a mark grows it to 90 % and
   switches it to the tertiary label colour; keyboard focus keeps the native
   hairline treatment (a brand-coloured tick at full width with a 20 px ring on
-  the right edge). The marks have a fixed pitch, oldest at the top and newest at
+  the column's outer edge). The marks have a fixed pitch, oldest at the top and newest at
   the bottom (reading order, like a chat log), and the rail keeps the newest
   tick in view when the list loads or grows. The rail has no visible scrollbar
   but still scrolls with the wheel
@@ -65,8 +71,9 @@ one-turn Session keeps the keyboard recall but has no rail).
   search button stays pinned at the rail's foot. Each mark's
   accessible name carries the action and the prompt text (`Copy prompt #N: …`),
   so the visible tick never hides what the mark stands for.
-- **Hover or keyboard focus**: a preview card opens to the **left** of the rail
-  in the native preview style: at most 300 px wide, 10 x 12 px padding,
+- **Hover or keyboard focus**: a preview card opens on the **transcript-facing
+  side** of the rail (to the right of the left-edge rail on DSH 0.3.0, to the left
+  of the right-edge rail on earlier hosts) in the native preview style: at most 300 px wide, 10 x 12 px padding,
   `radius-lg`, background layer 1, the panel elevation, no border and no
   scrollbar. The prompt text is line-clamped to six lines (the full text stays
   in the mark's accessible name); the prompt's time is shown under it when the
@@ -77,15 +84,16 @@ one-turn Session keeps the keyboard recall but has no rail).
   is **silent**: there is no confirmation chip, check icon, or animation, and
   nothing moves.
 - **Search**: the magnifier is a 20 x 22 px button below the marks, aligned on
-  the **visible resting tick column**: it overhangs the rail's right edge by
-  4 px, so the SVG/button centre sits at `railRight - 6`, the centre of the
-  20 px tick at `scaleX(0.6)`. It stays pinned when the search opens — the
+  the **visible resting tick column**: it overhangs the column's outer edge by
+  4 px (left edge on DSH 0.3.0, right edge before), so the SVG/button centre sits
+  at the centre of the 20 px tick at `scaleX(0.6)`. It stays pinned when the search opens — the
   button does not move or hide. The card appears
-  **directly below the button** (its right edge on the rail column, up to 300 px
-  wide) when there is room above the composer; when the button sits close to the
-  composer or the rail is long, the card instead opens **to the left of the
-  magnifier** (right edge 8 px left of the button) and is clamped above the
-  composer. In both cases it is the same native-style card with an input.
+  **directly below the button** (aligned to the rail column's outer edge, up to
+  300 px wide) when there is room above the composer; when the button sits close
+  to the composer or the rail is long, the card instead flips to the
+  **transcript side of the magnifier** — right of it on a left-edge rail
+  (DSH 0.3.0), left of it on a right-edge rail — 8 px from the button, and is
+  clamped above the composer. In both cases it is the same native-style card with an input.
   Matching is a case-insensitive substring over the prompt text; the card
   reports **Showing {count} of {total}** and shows **No matching prompts** when
   nothing matches. There is no close (×) button: a blank pointer press outside
@@ -103,13 +111,13 @@ one-turn Session keeps the keyboard recall but has no rail).
   resized.
 
 The rail with the search card open — with the button near the composer the card
-flips to the magnifier's left (right edge 8 px from the button):
+flips toward the transcript (8 px from the button on its column side):
 
 ![Prompt-history rail with the search card open beside the magnifier](assets/prompt-history-search.png)
 
 While UI-element annotation is active, the whole prompt-history rail family
 (rail, search card, hover preview card, divider, and search toggle) is hidden so
-the two right-edge surfaces cannot overlap; normal mode is unaffected.
+the two rail-edge surfaces cannot overlap; normal mode is unaffected.
 
 The rail and the keyboard recall share one source, so both see the same
 human-only prompts and the same 500-entry cap. The rail refetches per Session

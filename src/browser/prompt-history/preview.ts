@@ -95,6 +95,11 @@ interface PromptHistorySnapshot {
 
 /** Viewport geometry of the native turn-rail column. */
 interface PromptHistoryLayout {
+  /** Which edge of the conversation the native turn rail sits on. DSH 0.3.0 moved it from the right to the left edge. */
+  side: 'left' | 'right'
+  /** Viewport-left edge of the native frame, in px. */
+  left: number
+  /** Viewport-right distance of the native frame, in px. */
   right: number
   width: number
   composerTop: number
@@ -107,6 +112,11 @@ interface PromptHistoryPreviewCard {
   time: string
   timeTitle: string
   top: number
+  /** Which edge of the rail the card opens away from (the opposite side of the rail). */
+  side: 'left' | 'right'
+  /** Viewport-left anchor used when side is `left`. */
+  left: number
+  /** Viewport-right anchor used when side is `right`. */
   right: number
   width: number
 }
@@ -119,9 +129,11 @@ interface PromptHistoryFades {
 
 /** The search card's anchored box. */
 interface PromptHistorySearchAnchor {
-  mode: 'below' | 'left'
+  /** `below` hangs under the toggle; `left`/`right` flips to the side facing the transcript. */
+  mode: 'below' | 'left' | 'right'
   top: number
-  right: number
+  left: number | null
+  right: number | null
 }
 
 /** Copy namespace of the composer-docked prompt-history preview. */
@@ -158,6 +170,16 @@ const PROMPT_HISTORY_PREVIEW_CSS = `
 .psp-rail{position:fixed;z-index:60;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:16px;pointer-events:auto}
 /* Portaled into the native TurnNavigator frame: reuse the native column's positioning (right + sticky band) and put the prompt rail directly below it. */
 [class*="_frame"] > .psp-rail{position:absolute;top:calc(100% + 10px);right:0;left:auto;width:100%;max-height:min(420px,calc(var(--turn-rail-band,800px) / 2 - 50% - 16px));overflow:hidden;z-index:auto}
+/* DSH 0.3.0 moved the native turn rail from the conversation's right edge to
+   its left edge. When the measured frame is on the left, mirror the column:
+   ticks grow from the column's left edge, the divider and search control align
+   to it, and the two body-portaled cards open toward the transcript (the
+   side-aware body coordinates are set in JS). */
+[class*="_frame"] > .psp-rail[data-psp-side=left]{right:auto;left:0}
+.psp-rail[data-psp-side=left] .psp-rail-divider{align-self:flex-start}
+.psp-rail[data-psp-side=left] .psp-mark::before{right:auto;left:0;transform-origin:0}
+.psp-rail[data-psp-side=left] .psp-mark:focus-visible::after{inset:0 auto 0 0}
+.psp-rail[data-psp-side=left] .psp-search-toggle{align-self:flex-start;margin-right:0;margin-left:-4px}
 .psp-rail-divider{flex:none;align-self:flex-end;width:32px;height:1px;margin:2px 0 6px;border-radius:1px;background:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
 .psp-marks{flex:1 1 auto;width:100%;min-height:0;display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
 .psp-marks::-webkit-scrollbar{display:none;width:0;height:0}
@@ -330,6 +352,8 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     const composer = promptHistoryComposerSeat(sessionId)
     const composerTop = composer === null ? window.innerHeight : composer.getBoundingClientRect().top
     return {
+      side: frameRect.left + frameRect.width / 2 < window.innerWidth / 2 ? 'left' : 'right',
+      left: Math.round(frameRect.left),
       right: Math.round(window.innerWidth - frameRect.right),
       width: Math.round(frameRect.width),
       composerTop: Math.round(composerTop)
@@ -344,7 +368,9 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
    */
   function samePromptHistoryLayout(left: PromptHistoryLayout | null, right: PromptHistoryLayout | null): boolean {
     if (left === null || right === null) return left === right
-    return left.right === right.right &&
+    return left.side === right.side &&
+      left.left === right.left &&
+      left.right === right.right &&
       left.width === right.width &&
       left.composerTop === right.composerTop
   }
@@ -598,14 +624,23 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
           const rect = toggle.getBoundingClientRect()
           const estimate = 84
           const composerTop = layout === null ? window.innerHeight : layout.composerTop
-          const next: PromptHistorySearchAnchor = composerTop - rect.bottom - 8 >= estimate
-            ? { mode: 'below', top: Math.round(rect.bottom + 6), right: layout === null ? 12 : layout.right }
-            : {
-              mode: 'left',
-              top: Math.round(Math.max(8, Math.min(rect.top + rect.height / 2 - estimate / 2, composerTop - 8 - estimate))),
-              right: Math.round(window.innerWidth - (rect.left - 8))
+          const side = layout === null ? 'right' : layout.side
+          let next: PromptHistorySearchAnchor
+          if (composerTop - rect.bottom - 8 >= estimate) {
+            next = {
+              mode: 'below',
+              top: Math.round(rect.bottom + 6),
+              left: side === 'left' ? Math.round(rect.left) : null,
+              right: side === 'left' ? null : (layout === null ? 12 : layout.right)
             }
-          setSearchAnchor((current) => (current !== null && current.mode === next.mode && current.top === next.top && current.right === next.right ? current : next))
+          } else {
+            const top = Math.round(Math.max(8, Math.min(rect.top + rect.height / 2 - estimate / 2, composerTop - 8 - estimate)))
+            // Flip toward the transcript: left of a right-edge rail, right of a left-edge rail.
+            next = side === 'left'
+              ? { mode: 'right', top, left: Math.round(rect.right + 8), right: null }
+              : { mode: 'left', top, left: null, right: Math.round(window.innerWidth - (rect.left - 8)) }
+          }
+          setSearchAnchor((current) => (current !== null && current.mode === next.mode && current.top === next.top && current.left === next.left && current.right === next.right ? current : next))
         })
       }
       place()
@@ -642,7 +677,12 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
       cancelHidePreview()
       if (layout === null) return
       const rect = element.getBoundingClientRect()
-      const width = Math.max(200, Math.min(300, Math.round(window.innerWidth - layout.right - layout.width - 30)))
+      const railRight = window.innerWidth - layout.right
+      // The card opens on the transcript side of the rail column: to the left of
+      // a right-edge rail, and to the right of a left-edge rail (DSH 0.3.0).
+      const width = layout.side === 'left'
+        ? Math.max(200, Math.min(300, Math.round(layout.right - 22)))
+        : Math.max(200, Math.min(300, Math.round(window.innerWidth - layout.right - layout.width - 30)))
       // The card clamps its text instead of scrolling, so a small fixed
       // estimate keeps it fully above the composer for bottom marks too.
       const topLimit = Math.max(8, layout.composerTop - 8 - 176)
@@ -654,6 +694,8 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
         time: time === null ? '' : time.label,
         timeTitle: time === null ? '' : time.title,
         top,
+        side: layout.side,
+        left: Math.round(railRight + 10),
         right: layout.right + layout.width + 10,
         width
       })
@@ -695,6 +737,7 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     const rail = React.createElement('div', {
       className: 'psp-rail',
       'data-psp-rail': '',
+      'data-psp-side': layout === null ? undefined : layout.side,
       role: 'group',
       'aria-label': t('list.aria')
     },
@@ -748,9 +791,12 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     const previewCard = preview === null ? null : React.createElement('div', {
       className: 'psp-rail-card',
       'data-psp-preview-card': '',
+      'data-psp-side': preview.side,
       role: 'tooltip',
       'aria-hidden': 'true',
-      style: { top: preview.top, right: preview.right, width: preview.width },
+      style: preview.side === 'left'
+        ? { top: preview.top, left: preview.left, width: preview.width }
+        : { top: preview.top, right: preview.right, width: preview.width },
       onMouseEnter: cancelHidePreview,
       onMouseLeave: () => setPreview(null)
     },
@@ -766,7 +812,11 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
       className: 'psp-search-card psf-rainbow-focus',
       'data-psp-search-card': '',
       'data-psp-search-mode': searchAnchor.mode,
-      style: { top: searchAnchor.top, right: searchAnchor.right },
+      style: {
+        top: searchAnchor.top,
+        ...(searchAnchor.left === null ? {} : { left: searchAnchor.left }),
+        ...(searchAnchor.right === null ? {} : { right: searchAnchor.right })
+      },
       onKeyDown: (event: { readonly key: string, preventDefault(): void, stopPropagation(): void }) => {
         if (event.key !== 'Escape') return
         event.preventDefault()
