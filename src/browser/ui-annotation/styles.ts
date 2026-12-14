@@ -223,8 +223,9 @@ html[data-psa-active="true"] .psa-layer{z-index:110}
 .psa-feedback[data-psa-kind=error]{color:var(--dsw-alias-state-error-primary)}
 /* Floating tooltip-like windows use the native DSH SESSION-ROW HOVER PREVIEW CARD
    recipe (the surface the user points at as "native"): the shell's own hover card
-   defines --dsw-hovercard-bg:#2C2C2E as a fixed background in BOTH themes and
-   paints var(--dsw-shadow-lv3), no border. Do not use the small tooltip bubble
+   paints a #2C2C2E surface with var(--dsw-shadow-lv3) and no border in the dark
+   theme (DW_CSS remaps its hover-card aliases in light mode; the light block
+   below paints the same shell surface/label tokens). Do not use the small tooltip bubble
    token here: --dsw-alias-tooltip-bg flips to #43454a in the dark theme and would
    diverge from the native hover card. */
 .psa-popover,.psa-detail-card,.psa-note-editor{background:var(--dsw-hovercard-bg,#2C2C2E);border:0;box-shadow:var(--dsw-shadow-lv3,none);backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--dsw-alias-label-primary,#f9fafb)}

@@ -242,13 +242,21 @@ sidebar's panel tabs. It starts expanded.
   status `#adb2b8`), exactly as the native card does there. The theme-dependent
   `--dsw-alias-tooltip-bg` token is *not* used. The card is **320 px wide**
   (`max-width: calc(100vw − 16px)` clamp). The shell's own session-info hover
-  card is **left untouched** (owner decision): DSH 0.2.2 changed its DOM classes,
-  the scoped width/theme override silently stopped matching, and every attempt to
-  hide or cover that card reintroduced the same class-name dependency or produced
-  a second visible card. The plugin therefore no longer injects figures into the
-  shell card at all; the session figures live only on this plugin card (the
-  Running & recent rows). Consequence: hovering a native sidebar Session shows
-  the shell's own card, without the plugin's statistics. The
+  card **follows the same light theme** (owner request): in light mode the
+  plugin remaps the shell's published `--dsw-alias-hovercard-bg` and
+  `--dsw-alias-hovercard-label-primary/secondary/tertiary` aliases to the same
+  light surface and label steps as the plugin card (measured on the shell card:
+  surface `#fff`, title `#0f1115`, the secondary/tertiary steps `#61666b` /
+  `#81858c`; the plugin card is checked equal on surface, title, path, time and
+  status); dark mode leaves the shell's `#2C2C2E` recipe unchanged. The two cards keep their own
+  geometry: the shell card stays 244 px wide with the shell's own state dot and
+  its unclamped path, while this card is 320 px with its figures — only the
+  surface and label scale are shared. The remap is token-level (never a
+  CSS-module class name) and reaches every shell surface that reads the aliases,
+  the Workspace-row hover card included. The plugin still injects no figures
+  and no DOM into the shell card: the session figures live only on this plugin
+  card (the Running & recent rows), so hovering a native sidebar Session shows
+  the shell's own themed card, without the plugin's statistics. The
   plugin card uses `max-height: min(560px, calc(100vh - 16px))` and internal
   scroll. It does not capture the
   pointer in normal mode (same show/hide delays as before, dismissed by Escape,
@@ -550,8 +558,8 @@ of the Running & recent card (see the card section above). The shell's native
 session-row hover card is **not extended**: DSH 0.2.2 changed its DOM classes, the
 former `sidebar.session.row.hover` registration stopped matching reliably, and it
 has been removed together with the `data-psd-native-figures` anchor. Hovering a
-native sidebar Session now shows the shell's own untouched card without the
-plugin's figures.
+native sidebar Session now shows the shell's own card (themed by the light-mode
+token remap) without the plugin's figures.
 
 Data seam: these are **Host projections**, not a re-fold of the event log. The
 plugin already receives the Session list store through its existing `sessions`
@@ -1053,10 +1061,13 @@ Plugin surfaces follow the shell's own recipes instead of bespoke chrome:
   var(--dsw-hovercard-bg, #2C2C2E)`, no background-image/backdrop filter, static
   title/secondary/tertiary palette). Inner quick-look panels stay transparent so
   the card reads as one flat surface in both themes. The shell's own native
-  session-info hover card is left untouched (no class-name override and no
-  injected statistics). The sidebar E2E measures our cards in emulated light
+  session-info hover card is not extended (no injected statistics, no class-name
+  override), but its hover-card aliases are remapped in light mode so it follows
+  the same light surface and label steps as these four cards; dark mode keeps
+  the shell's recipe. The sidebar E2E measures our cards in emulated light
   **and** dark and asserts the theme-following surfaces/text (light `#fff` +
-  `#0f1115` title, dark `#2C2C2E` + white) plus the unchanged border/radius/elevation.
+  `#0f1115` title, dark `#2C2C2E` + white) plus the unchanged border/radius/elevation,
+  and compares the shell card against our card in light mode (b5-1, b5-6).
 - **Rainbow focus highlight for plugin inputs**: focused plugin text inputs and
   choice controls show the same flowing rainbow track that used to draw the
   current-chat ring, in place of a solid-colour focus border. The shared class
@@ -1126,10 +1137,11 @@ The native **View options** menu picks how Sessions are grouped:
 - **Expanded sidebar only.** Rail mode hides the card and offers no tree to
   bucket.
 - **Flat list mode has no buckets.** Only the summary card applies.
-- **Native sidebar session hover cards stay native.** As noted under *Hover
-  detail* above, the plugin no longer overrides the shell's own session hover
-  card classes or injects figures into it; session statistics live on the
-  plugin's Running & recent hover card only.
+- **Native sidebar session hover cards carry no plugin figures.** As noted under
+  *Hover detail* above, the plugin never overrides the shell card's classes and
+  injects nothing into it, so session statistics live on the plugin's Running &
+  recent hover card only. The shell card's light-mode surface and text come from
+  the plugin's token remap (dark mode keeps the shell recipe).
 - **Light-mode contrast is plugin-owned only inside the plugin's own rows.** The
   atmosphere's light-mode white veil, the `label-secondary` lift for the plugin's
   own secondary text/icons, and the E2E baselines apply to `.psd-*` rows; native

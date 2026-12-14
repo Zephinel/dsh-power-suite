@@ -568,8 +568,9 @@ HTTP failure predicate) and adds:
 | `r3-15` | A pinned row paints exactly one highlight layer | pin an ordinary card row and park the pointer: the row carries the row-level violet tint (`color(srgb … / 0.07)`), `.psd-run-main` stays `rgba(0, 0, 0, 0)` and neither element paints a background-image; hovering the pinned row still shows the ordinary body hover (`rgba(38, 49, 72, 0.06)`) and not a second tint layer; unpin restores the row background and collapses the slot back to 0/50 |
 
 R1 checks stay (`r1-1`/`r1-2` perfect-circle dot); the former native-session
-hover-card figure extension (`r2-1`..`r2-4`) was retired on DSH 0.2.2 in favor
-of leaving the shell's native hover card untouched (`b5-1` contract check).
+hover-card figure extension (`r2-1`..`r2-4`) was retired on DSH 0.2.2: the
+plugin injects nothing into the shell's native hover card, and `b5-1`/`b5-6`
+pin its light-theme surface/labels plus the native/plugin alignment instead.
 
 ### New Running & recent surfaces (row menu + pending notices)
 

@@ -6,6 +6,10 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The shell's own session hover card now follows the light theme too.** The native session-info card over a sidebar row stayed `#2C2C2E` in light mode because the shell's `--dsw-alias-hovercard-bg` and three `--dsw-alias-hovercard-label-*` aliases are dark in *both* palettes. In light mode the plugin now remaps those published aliases to the same surface and label steps as its own cards (`--dsw-alias-bg-layer-1` plus `label-primary`/`label-secondary`/`label-tertiary`), so the shell card and the Running & recent card share one light surface and label scale; dark mode leaves the shell's recipe unchanged. Measured live on the native card: surface `#fff`, title `#0f1115`, the secondary/tertiary label steps `#61666b` / `#81858c`, with the plugin card checked equal on surface, title, path, time and status. The two cards keep their own geometry (the shell card stays 244 px with the shell's own state dot and unclamped path; the plugin card is 320 px and carries the figures), and the remap reaches every shell surface that reads these aliases, the Workspace-row hover card included. The remap is token-level — no CSS-module class name is targeted, so a class rename cannot unmatch it the way the retired class-name override did — and the plugin still injects no figures or DOM into the shell card. The sidebar E2E's b5-1 oracle pins the native card's light surface, title, path and status (and the unchanged dark recipe), b5-6 pins its equality with the plugin card, and a new unit contract test pins the rule's presence and shape.
+
 ## [0.2.2] - 2026-11-21
 
 ### Changed

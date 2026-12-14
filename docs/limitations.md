@@ -708,10 +708,14 @@
   10px type; the b4-9 native-row title/time slots use plugin-only selectors so
   the "native title ≥4.5" wording is covered only by the generic worst-native
   text ≥3 assertion.
-- **Native session-info hover cards stay native.** The plugin no longer
-  overrides the shell's session-info hover card classes or injects statistics
-  into it (DSH 0.2.2 changed those hashed classes); session statistics live on
-  the plugin's Running & recent hover card only, which follows light and dark
-  themes at 320 px without depending on shell class hashes. The narrow-viewport
+- **Native session-info hover cards carry no plugin figures.** The plugin never
+  overrides the shell's session-info hover card classes and injects no
+  statistics into it (DSH 0.2.2 changed those hashed classes); session statistics
+  live on the plugin's Running & recent hover card only, which follows light and
+  dark themes at 320 px without depending on shell class hashes. The shell card
+  itself follows the light theme through the plugin's token remap (dark keeps the
+  shell recipe), so both cards share one light surface and label scale; the shell
+  card keeps its own 244 px frame, state dot and unclamped path, and the remap
+  also reaches the other shell surfaces that read the same aliases. The narrow-viewport
   `max-width` clamp and genuine long-value ellipsis for the plugin card width
   are CSS-preserved but not separately asserted.

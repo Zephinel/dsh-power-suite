@@ -434,7 +434,12 @@ hover card that does not capture the pointer and follows the active theme
 white surface with the light label tokens (title `#0f1115`, secondary
 `#61666b`, tertiary `#81858c`), dark mode keeps the `#2C2C2E`
 `--dsw-hovercard-bg` recipe. The shell's own native session-info hover card is
-left untouched (no class-name override and no injected statistics). The same
+not extended (no class-name override and no injected statistics), but in light
+mode the plugin remaps the shell's `--dsw-alias-hovercard-bg` and
+`--dsw-alias-hovercard-label-*` aliases to those same tokens, so the shell card
+shares the plugin card's light surface and label steps (the Workspace-row hover
+card and any other shell surface reading the aliases follow too; each keeps its
+own geometry); dark mode keeps the shell's dark recipe. The same
 theme-following recipe is used by the other plugin tooltip-like surfaces
 (Artifact Quick Look, prompt-history cards, and the annotation
 popover/detail/note surfaces).

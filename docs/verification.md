@@ -36,15 +36,15 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   the reported `current` is the package version (catches bundle-only root bugs);
 - the release-notes gate (`scripts/check-release-notes.mjs`).
 
-### Current gates (2026-11-21, Node 24.22.3)
+### Current gates (2026-12-14, Node 24.24.0)
 
 - `npm run build`: **`lib/index.js` 105.9 kB** (Host ESM bundle) and
-  **`lib/client.js` 942.4 kB** (ESM `src/client.js` + `src/browser/` bundled to a
+  **`lib/client.js` 943.3 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **435 tests, 435 passed, 0 failed**, **33 test files** (in a
+- `npm test`: **437 tests, 437 passed, 0 failed**, **34 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
-  skipped, so it reports 434 pass / 1 skip) — Host
+  skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
   release-notes approval round-trip, the docs consistency guard, the protocol contract guard for duplicated
   route/enum literals, the shared route and settings contracts, the durable
@@ -67,11 +67,11 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   resolve, shipped relative links stay inside `package.json` `files`, zero
   personal `/Users/<name>/` paths in shipped docs, and no non-portable `> [!`
   alerts in `README.md`).
-- `npm run check`: passed (`100 TypeScript modules, 1 JavaScript module(s), 33 test files`);
+- `npm run check`: passed (`100 TypeScript modules, 1 JavaScript module(s), 34 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
   `current=0.2.2`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 435-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
+  the 437-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
   then `pack:check`.
 - `npm run pack:check`: **82 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
@@ -94,6 +94,15 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
     `c4-2` (the persisted fold took 4.5 s to repaint). Two unattributed page
     `SyntaxError: Invalid or unexpected token` events also occurred in this long
     run and not in the smoke runs.
+  * 2026-12-14 re-run on the same DSH 0.2.2-rc.5 GUI for the native hover-card
+    theme change: live full sidebar **61 PASS / 5 SKIP / 7 FAIL**, 0 page errors.
+    `b5-1` (the native card takes the light surface and label steps; dark recipe
+    unchanged) and the new `b5-6` (native card and plugin card share one light
+    surface and label scale) pass. The 7 remaining FAILs (`b1-3`,
+    `b4-0/1/4/5/9/15`) are identical on a pre-change baseline client
+    (**58 PASS / 6 SKIP / 9 FAIL**: the same 7, plus `b5-1` and `b5-6`, which the
+    same harness ran against that client), so they are live-data failures rather
+    than regressions.
 - Earlier evidence (2026-11-18 full runs):
   * update-prompt full: **21/21 PASS** isolated and live.
   * sidebar full (live, after the harness fixes): `b2-3` and `f6-1` are fixed

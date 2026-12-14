@@ -1160,6 +1160,7 @@ const probe = {
       pinned: card.getAttribute('data-psd-pinned'),
       title: inner('.psd-hovercard-title'),
       path: inner('.psd-hovercard-path'),
+      time: inner('.psd-hovercard-time'),
       status: inner('.psd-hovercard-status'),
       statusText: text(card.querySelector('.psd-hovercard-status')),
       session: inner('.psd-hovercard-session'),
@@ -1942,11 +1943,16 @@ async function ensurePanelRows(page) {
 
 /**
  * Make one native session row visible for the hover-card oracle: expand the first
- * collapsed Workspace group (the native tree starts collapsed on a fresh profile).
+ * collapsed Workspace group (the native tree starts collapsed on a fresh profile)
+ * and return only a row a user can actually point at. A native row outside the
+ * tree's viewport or under the plugin card never opens the tooltip, so taking
+ * `rows[0]` blindly made the oracle depend on the live scroll position.
  */
 async function ensureNativeSessionRow(page) {
   const visible = () => page.eval(probe.nativeSessionRows)
-  let rows = await visible()
+  /** Rows inside the tree viewport and not covered by the plugin card. */
+  const reachable = (rows) => rows.filter((row) => row.inTree === true && row.overlapped !== true)
+  let rows = reachable(await visible())
   if (rows.length > 0) return rows[0]
   const workspaceRows = await page.eval(() => {
     const tree = document.querySelector('[role="tree"]')
@@ -1983,18 +1989,21 @@ async function ensureNativeSessionRow(page) {
     }
     await page.clickAt(workspace.x, workspace.y)
     await sleep(350)
-    rows = await visible()
+    rows = reachable(await visible())
     if (rows.length > 0) return rows[0]
   }
-  // Last resort: a restored Session's group may already be open further down the tree.
-  await page.eval(() => {
-    const tree = document.querySelector('[role="tree"]')
-    if (tree) tree.scrollTop = tree.scrollHeight
-  })
-  await sleep(400)
-  rows = await visible()
-  assert(rows.length > 0, 'no native sidebar session row is visible; cannot measure the native tooltip oracle')
-  return rows[0]
+  // Last resort: a restored Session's group may already be open further down the
+  // tree, so walk the native rows and scroll each one into view before deciding.
+  for (const row of await visible()) {
+    await page.eval((key) => {
+      const element = document.querySelector(`[data-row-key="${key}"]`)
+      if (element) element.scrollIntoView({ block: 'center' })
+    }, row.key)
+    await sleep(250)
+    rows = reachable(await visible())
+    if (rows.length > 0) return rows[0]
+  }
+  assert(false, 'no reachable native sidebar session row; cannot measure the native tooltip oracle')
 }
 
 async function hoverRow(page, rowIndex) {
@@ -3719,7 +3728,7 @@ async function runHoverCardChecks({ page, results, state }) {
     }
   })
 
-  await results.check('b5-1', 'native session tooltip is left untouched (alignment oracle, light + dark)', async () => {
+  await results.check('b5-1', 'native session tooltip follows the light theme and keeps the dark recipe (alignment oracle, light + dark)', async () => {
     await page.emulateMedia([{ name: 'prefers-color-scheme', value: 'light' }])
     await sleep(800)
     const light = await measureNativeTooltip(page, state.shotsEnabled ? '09-native-tooltip-light' : null)
@@ -3735,13 +3744,15 @@ async function runHoverCardChecks({ page, results, state }) {
     state.nativeTooltipDark = dark.tooltip
     assertEqual(light.tooltip.offsetFromSidebarRight, 0, 'native tooltip must sit flush on the sidebar right edge')
     assertEqual(light.tooltip.borderWidth, '0px', 'native tooltip must be borderless')
-    // The plugin no longer styles the shell's session-info card (its DOM classes
-    // changed in DSH 0.2.2), so the card must keep the shell's own theme-invariant
-    // recipe in both themes and must not carry our injected figures.
-    assertEqual(light.tooltip.background, 'rgb(44, 44, 46)', `native light tooltip must keep the shell surface untouched, got ${light.tooltip.background}`)
-    assertEqual(light.tooltip.title.color, 'rgb(255, 255, 255)', `native light tooltip title must stay white, got ${light.tooltip.title.color}`)
-    assertEqual(light.tooltip.path.color, 'rgb(207, 211, 214)', `native light tooltip path must stay #cfd3d6, got ${light.tooltip.path.color}`)
-    assertEqual(light.tooltip.status.color, 'rgb(173, 178, 184)', `native light tooltip status must stay #adb2b8, got ${light.tooltip.status.color}`)
+    // The owner decision that left this card dark in light mode is superseded:
+    // the shell's session-info card now follows the light theme through its
+    // published hover-card alias tokens (never a CSS-module class name), so light
+    // mode paints the same surface and label steps as the plugin cards. The card
+    // still must not carry our injected figures.
+    assertEqual(light.tooltip.background, 'rgb(255, 255, 255)', `native light tooltip must take the light surface, got ${light.tooltip.background}`)
+    assertEqual(light.tooltip.title.color, 'rgb(15, 17, 21)', `native light tooltip title must use the light primary label, got ${light.tooltip.title.color}`)
+    assertEqual(light.tooltip.path.color, 'rgb(97, 102, 107)', `native light tooltip path must use the light secondary label (#61666b), got ${light.tooltip.path.color}`)
+    assertEqual(light.tooltip.status.color, 'rgb(129, 133, 140)', `native light tooltip status must use the light tertiary label (#81858c), got ${light.tooltip.status.color}`)
     const injected = await page.eval(() => {
       const text = [...document.querySelectorAll('div')]
         .filter((el) => getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().width > 150)
@@ -3761,6 +3772,37 @@ async function runHoverCardChecks({ page, results, state }) {
       assertEqual(tooltip.radius, '16px', `native ${label} tooltip radius`)
     }
     return `oracle light ${light.tooltip.background}/${light.tooltip.title.color}, dark ${dark.tooltip.background}/#fff, radius ${light.tooltip.radius}, padding ${light.tooltip.padding}`
+  })
+
+  await results.check('b5-6', 'native tooltip and the plugin hover card share one light surface and label scale', async () => {
+    const native = state.nativeTooltip
+    assert(native, 'the native tooltip oracle was not measured earlier (b5-1)')
+    await page.emulateMedia([{ name: 'prefers-color-scheme', value: 'light' }])
+    await sleep(800)
+    try {
+      await page.moveTo(900, 500)
+      await sleep(250)
+      await hoverRow(page, 0)
+      await sleep(1200)
+      const card = await page.eval(probe.hoverCard)
+      await page.moveTo(900, 500)
+      await sleep(250)
+      assert(card, 'the plugin hover card did not open in light mode')
+      // A blank Session renders no time line; fail with a message instead of
+      // dereferencing a null inner measurement.
+      assert(native.time !== null && card.time !== null, 'both cards must render a time line (the hovered Session was blank)')
+      // Equality with the live native card, which is what "aligned" means here;
+      // b5-1 pins that card's absolute surface/title/path/status values.
+      assertEqual(card.background, native.background, `plugin card surface must equal the native tooltip surface (${native.background}), got ${card.background}`)
+      assertEqual(card.title.color, native.title.color, `plugin card title must equal the native title colour (${native.title.color}), got ${card.title.color}`)
+      assertEqual(card.path.color, native.path.color, `plugin card path must equal the native path colour (${native.path.color}), got ${card.path.color}`)
+      assertEqual(card.time.color, native.time.color, `plugin card time must equal the native time colour (${native.time.color}), got ${card.time.color}`)
+      assertEqual(card.status.color, native.status.color, `plugin card status must equal the native status colour (${native.status.color}), got ${card.status.color}`)
+      return `light alignment: surface ${card.background}, title ${card.title.color}, path ${card.path.color}, time ${card.time.color}, status ${card.status.color}`
+    } finally {
+      await page.emulateMedia([])
+      await sleep(400)
+    }
   })
 
   await results.check('b5-3', 'hover card dismisses on pointer leave (normal mode unchanged)', async () => {

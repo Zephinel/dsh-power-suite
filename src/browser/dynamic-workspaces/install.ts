@@ -612,6 +612,20 @@ body:not([data-ds-dark-theme]) .dsa-quicklook{
   --dsw-static-neutral-bluish-400:var(--dsw-alias-label-tertiary,#81858c);
 }
 
+/* The shell's own Session hover card (the native tooltip over a sidebar row)
+   follows the active theme too (user request): light mode paints the same light
+   surface and label steps as the plugin cards above, so a native row and a card
+   row read the same on hover; dark mode keeps the shell's dark recipe
+   untouched. The shell's published hover-card alias tokens are the extension
+   point — no CSS-module class name is targeted, so a shell release cannot
+   silently unmatch this rule the way the retired class-name override did. */
+body:not([data-ds-dark-theme]){
+  --dsw-alias-hovercard-bg:var(--dsw-alias-bg-layer-1,#fff);
+  --dsw-alias-hovercard-label-primary:var(--dsw-alias-label-primary,#0f1115);
+  --dsw-alias-hovercard-label-secondary:var(--dsw-alias-label-secondary,#61666b);
+  --dsw-alias-hovercard-label-tertiary:var(--dsw-alias-label-tertiary,#81858c);
+}
+
 /* Running & recent row text vs native Workspace rows (user fix). In light mode
    finished rows and child rows used the secondary label token (#61666b) titles while
    native Workspace session titles are the primary label token (#0f1115), so the panel
