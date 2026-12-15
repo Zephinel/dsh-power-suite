@@ -1,78 +1,68 @@
 /**
- * Host half of the suite's `session-activity` feature: an event-sourced,
- * durable last-activity ledger plus one authenticated read-only route.
+ * Host half of the suite's `session-activity` feature: one Session projection
+ * state that folds last-activity time from the committed event log.
  *
- * Why a ledger: the client card needs an authoritative "when did this Session
- * last do anything". Catalog `updatedAt` is the last-prompt time (stale for
- * long turns) and the projection-cache document mtime is rewritten by Host
- * maintenance (`session/end-seed`) long after real activity, so both are
- * proxies. This feature instead uses the same committed event stream DSH uses:
- * every `session/event` advances `sessionId → max(time)`, so long completed
- * turns, interrupted/failed turns and maintenance rewrites all follow one rule.
+ * The old ledger listened to `session/event`, stored a Host JSON document and
+ * served it through a route. This projection has the same authority — the
+ * Session's committed events — as a derived State Map state: the projection
+ * registry keeps it current for every Session and its client view travels in
+ * the Session summary. No separate durable document, seed, route or poll.
  *
- * - **Live authority:** `ctx.on('session/event', (session, event) => …)`.
- *   Only explicit activity-bearing event types advance an entry (turn/step/
- *   message/tool events; metadata-only `request/header`, `request/context` and
- *   synthetic seed/maintenance types are ignored), and only with a finite
- *   positive `event.time` for a valid Session id. This keeps a title/metadata
- *   write from resurrecting an already-read Session's unread dot.
- * - **Durable ledger:** `$DSH_HOME/dsh-power-suite/session-activity.json`
- *   `{ version: 1, sessions: { [id]: lastActivityAt } }`, bounded to the newest
- *   5000 entries, max-merged, atomic 0600 writes serialized and debounced.
- * - **One-time baseline:** at install, Sessions in `ctx.sessionQuery`'s corpus
- *   without a ledger entry are seeded from their per-record projection-cache
- *   document's `max(timeContext.lastMessageTime, lastInjectionTime)` without
- *   reading Session logs and without overwriting newer live entries. The
- *   document mtime is only a re-parse guard, never a value. A Session with no
- *   usable cache row falls back to its header `createdAt` only (the Session
- *   header has no `updatedAt`). Durable writes best-effort read-merge the
- *   on-disk document before replacing it; this preserves sequential external
- *   writes and is designed for the normal single-Host process / overlapping HMR
- *   generations, not as a cross-process lock (interleaving writers can still
- *   lose one side in the read-merge-write TOCTOU window).
- * - **Route:** `GET /api/power-suite.session-activity` returns a snapshot of
- *   the live ledger (same `{ sessions }` contract the client already consumes),
- *   `cache-control: no-store`, empty map on failure.
+ * The state is the max `event.time` over explicit activity-bearing event
+ * types, from the Session's creation time (`header.createdAt`) up. Unknown
+ * future event types are ignored (an event may under-report, never fabricate
+ * recency). A fork ignores the inherited event prefix (`event.seq <
+ * inheritedEventCount`) and starts from its own creation time, matching DSH's
+ * other projections' fork convention. A change of the fold semantics bumps
+ * `stateVersion`, which invalidates only cached checkpoint rows and re-folds
+ * from the log.
  *
- * Accepted limits: activity is exact for events observed by this Host process;
- * pre-existing Sessions rely on the one-time cache-document approximation
- * (falling back to header timestamps when no cache row exists), so a historical
- * completion or a seed-only rewrite can be under-reported. That is deliberate:
- * the ledger never fabricates recency from mtime or catalog prompt times.
+ * @module
  */
 
-import { type HostContext } from '../../host/context.ts'
-import type { ActivityLedgerHandle } from './store.ts'
-import { readFile, stat } from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
-import {
-  createActivityLedger,
-  isActivitySessionId,
-  isActivityTime
-} from './store.ts'
-import { ROUTES } from '../../shared/routes.ts'
+import { z } from 'zod'
+import type { HostContext } from '../../host/context.ts'
+import { SESSION_ACTIVITY_PROJECTION_KEY } from '../../shared/protocol.ts'
+import { harnessHome } from '../read-acks/host.ts'
+import { createSessionPinStore } from '../session-pins/store.ts'
 
-/** Route serving the live activity ledger snapshot. */
-export const SESSION_ACTIVITY_ROUTE = ROUTES.sessionActivity
+/** Projection key: the client reads it from each Session summary's view values. */
+export const SESSION_ACTIVITY_KEY = SESSION_ACTIVITY_PROJECTION_KEY
 
-/** Longest a cold route request waits for the one-time baseline before serving. */
-export const SEED_BASELINE_WAIT_MS = 5000
+/** Persisted-form version; bump when the state or transition shape changes. */
+export const SESSION_ACTIVITY_STATE_VERSION = 1
 
-/** After a seed timeout/failure, serve immediately for this bounded window. */
-export const SEED_TIMEOUT_BACKOFF_MS = 30000
+/** Largest accepted epoch-millisecond time. */
+const MAX_ACTIVITY_TIME = Number.MAX_SAFE_INTEGER
 
-/** Cache-document baseline times are clamped to now + this skew. */
-export const MAX_ACTIVITY_FUTURE_SKEW_MS = 60000
+/** The state schema validates persisted rows before they seed a fold. */
+export const sessionActivityStateSchema = z.object({
+  lastActivityAt: z.number().nonnegative().max(MAX_ACTIVITY_TIME),
+  inheritedEventCount: z.number().int().nonnegative().max(MAX_ACTIVITY_TIME)
+}).strict()
 
-/** Projection-cache storage path fragments inside one harness home. */
-const PROJECTION_CACHE_PATH = ['storages', 'session_projcache', 'sessions']
+/** Client view schema: the numeric last-activity time only. */
+export const sessionActivityViewSchema = z.number().nonnegative().max(MAX_ACTIVITY_TIME)
 
-/** Session ids are harness-generated tokens; refuse anything path-like. */
-const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+/** One Session's last-activity state. */
+export interface SessionActivityState {
+  /** Max activity-bearing event time, or the Session creation time. */
+  readonly lastActivityAt: number
+  /** Events below this seq are inherited from a fork source and ignored. */
+  readonly inheritedEventCount: number
+}
 
-/** A cache document is a fold shortcut; bound what one request may load. */
-export const MAX_CACHE_DOCUMENT_BYTES = 16 * 1024 * 1024
+/** Header fields the init reads. */
+interface SessionHeaderLike {
+  readonly createdAt?: unknown
+}
+
+/** Event fields the fold reads. */
+interface SessionEventLike {
+  readonly type?: unknown
+  readonly time?: unknown
+  readonly seq?: unknown
+}
 
 /** Synthetic seed/maintenance event types that must never count as activity. */
 const SEED_EVENT_PATTERN = /(?:^|[/-])seed$/i
@@ -124,296 +114,198 @@ export const ACTIVITY_EVENT_TYPES = new Set([
 ])
 
 /**
- * Resolve the harness home from `DSH_HOME`, trimming surrounding whitespace and
- * resolving relative paths. An empty/whitespace override falls back to `~/.dsh`.
- * @returns {string} absolute harness home.
- */
-export function harnessHome() {
-  const configured = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
-  return configured.length > 0 ? path.resolve(configured) : path.join(os.homedir(), '.dsh')
-}
-
-/**
- * Answer with JSON and a no-store policy: the ledger is live state.
- * @param {number} status - HTTP status.
- * @param {unknown} payload - JSON body.
- * @returns {Response} the response.
- */
-function sendJson(status: number, payload: unknown) {
-  return Response.json(payload, { status, headers: { 'cache-control': 'no-store' } })
-}
-
-/**
  * Whether a committed event type is a synthetic seed/maintenance boundary.
- * Seed events are documented not to publish on `session/event`; the guard keeps
- * a future or plugin-generated variant from fabricating activity.
- * @param {unknown} type - event type.
- * @returns {boolean} whether it must be ignored.
+ * @param type - event type.
+ * @returns whether it must be ignored.
  */
-export function isSyntheticSeedEvent(type: unknown) {
+export function isSyntheticSeedEvent(type: unknown): boolean {
   return typeof type === 'string' && SEED_EVENT_PATTERN.test(type)
 }
 
 /**
  * Whether one committed event type is activity-bearing under the explicit
  * allowlist above.
- * @param {unknown} type - event type.
- * @returns {boolean} whether it advances the activity ledger.
+ * @param type - event type.
+ * @returns whether it advances the activity state.
  */
-export function isActivityBearingEvent(type: unknown) {
+export function isActivityBearingEvent(type: unknown): boolean {
   return typeof type === 'string' && ACTIVITY_EVENT_TYPES.has(type) && !NON_ACTIVITY_EVENT_TYPES.has(type)
 }
 
 /**
- * Project one committed Session event onto a ledger entry.
- * @param {Record<string, unknown>} session - committed Session subject.
- * @param {Record<string, unknown>} event - committed Session event.
- * @returns {{ sessionId: string, time: number } | null} entry, or null when ignored.
+ * Whether one value is an accepted activity time (positive finite epoch ms).
+ * @param value - candidate time.
+ * @returns whether it may advance the state.
  */
-export function activityFromEvent(session: Record<string, unknown>, event: Record<string, unknown>) {
-  if (session === null || typeof session !== 'object') return null
-  const sessionId = session.id
-  if (!isActivitySessionId(sessionId)) return null
-  if (event === null || typeof event !== 'object') return null
-  if (isSyntheticSeedEvent(event.type) || !isActivityBearingEvent(event.type)) return null
-  if (!isActivityTime(event.time)) return null
-  return { sessionId, time: event.time }
+export function isActivityTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
 /**
- * Extract the cheap historical approximation from one projection-cache
- * document: the newer of `timeContext.lastMessageTime` and
- * `timeContext.lastInjectionTime`. Documents with an unexpected shape (bad
- * JSON, missing timeContext row, non-finite times) read as null; the cache
- * domain's own version is not interpreted here. Document mtime is deliberately
- * never a value.
- * @param {unknown} text - document contents.
- * @returns {number | null} cached activity approximation, or null.
- */
-export function readCachedDocumentActivity(text: string) {
-  if (typeof text !== 'string' || text.length === 0) return null
-  let document
-  try {
-    document = JSON.parse(text)
-  } catch {
-    return null
-  }
-  const rows = document !== null && typeof document === 'object' && document.record !== null && typeof document.record === 'object'
-    ? document.record.rows
-    : undefined
-  const row = rows !== null && typeof rows === 'object' ? rows.timeContext : undefined
-  const value = row !== null && typeof row === 'object' && row.val !== null && typeof row.val === 'object' ? row.val : undefined
-  if (value === null || typeof value !== 'object') return null
-  const times = [value.lastMessageTime, value.lastInjectionTime].filter((time) => typeof time === 'number' && Number.isFinite(time))
-  return times.length === 0 ? null : Math.max(...times)
-}
-
-/**
- * Open a reader for the per-record projection-cache documents used by the
- * one-time baseline. `stat` mtime only skips re-parsing unchanged files; it is
- * never an activity value because Host maintenance may rewrite a document long
- * after real activity. Oversized documents are skipped before they are read.
- * @param {string} dshHome - harness home directory.
- * @returns {(id: string) => Promise<number | null>} Session id → cached activity.
- */
-export function createProjectionCacheReader(dshHome: string) {
-  const directory = path.join(dshHome, ...PROJECTION_CACHE_PATH)
-  const known = new Map<string, { mtimeMs: number, value: number | null }>()
-  return async function readCachedDocument(id: string) {
-    if (typeof id !== 'string' || id.length === 0 || !SESSION_ID_PATTERN.test(id)) return null
-    const file = path.join(directory, `${id}.json`)
-    let info
-    try {
-      info = await stat(file)
-    } catch {
-      known.delete(id)
-      return null
-    }
-    if (info.size > MAX_CACHE_DOCUMENT_BYTES) return null
-    const previous = known.get(id)
-    if (previous !== undefined && previous.mtimeMs === info.mtimeMs) return previous.value
-    let value = null
-    try {
-      value = readCachedDocumentActivity(await readFile(file, 'utf8'))
-    } catch {
-      value = null
-    }
-    known.set(id, { mtimeMs: info.mtimeMs, value })
-    return value
-  }
-}
-
-/**
- * Seed the ledger for pre-existing Sessions from the projection-cache corpus.
+ * Session projection definition for last-activity time.
  *
- * Runs once per install (background): for every catalogued Session without a
- * ledger entry, take the cache document's activity approximation, falling back
- * to the header timestamps when the document is missing or time-less. Entries
- * are merged with max semantics, so live events recorded while the baseline
- * runs are never overwritten with older history. Listing failures leave the
- * current ledger untouched.
- * @param {Record<string, unknown>} ctx - Host context; `sessionQuery` is optional.
- * @param {Record<string, unknown>} ledger - activity ledger handle.
- * @param {object} [options] - injection points for tests.
- * @param {(id: string) => Promise<number | null>} [options.readCachedDocument] - cache reader.
- * @returns {Promise<Record<string, number>>} the ledger snapshot after seeding.
+ * `init` stores the fork-inherited prefix length so `apply` can ignore those
+ * events without access to the data's inherited count. The view is the plain
+ * numeric time; the Session summary carries it to every client list.
  */
-export async function seedActivityBaseline(
-  ctx: HostContext,
-  ledger: ActivityLedgerHandle,
-  options: { readCachedDocument?: (id: string) => Promise<number | null> } = {}
-) {
-  const query = ctx !== null && typeof ctx === 'object' ? ctx.sessionQuery : undefined
-  if (query === undefined || query === null || typeof query.listSessions !== 'function') {
-    return ledger.snapshot()
+export const sessionActivityProjection = {
+  key: SESSION_ACTIVITY_KEY,
+  stateVersion: SESSION_ACTIVITY_STATE_VERSION,
+  stateSchema: sessionActivityStateSchema,
+  init: (header: SessionHeaderLike, inheritedEventCount: number): SessionActivityState => ({
+    lastActivityAt: typeof header.createdAt === 'number'
+      && Number.isInteger(header.createdAt)
+      && header.createdAt > 0
+      && header.createdAt <= MAX_ACTIVITY_TIME
+      ? header.createdAt
+      : 0,
+    inheritedEventCount: typeof inheritedEventCount === 'number' && Number.isInteger(inheritedEventCount) && inheritedEventCount >= 0
+      ? inheritedEventCount
+      : 0
+  }),
+  apply: (state: SessionActivityState, event: SessionEventLike): SessionActivityState => {
+    const seq = typeof event.seq === 'number' ? event.seq : 0
+    if (seq < state.inheritedEventCount) return state
+    if (!isActivityBearingEvent(event.type)) return state
+    if (!isActivityTime(event.time) || event.time <= state.lastActivityAt) return state
+    return { lastActivityAt: event.time, inheritedEventCount: state.inheritedEventCount }
+  },
+  wire: {
+    viewSchema: sessionActivityViewSchema,
+    view: (state: SessionActivityState): number => state.lastActivityAt
   }
-  let records
-  try {
-    records = await query.listSessions()
-  } catch {
-    return ledger.snapshot()
-  }
-  const current = ledger.snapshot()
-  const readCachedDocument = typeof options.readCachedDocument === 'function'
-    ? options.readCachedDocument
-    : createProjectionCacheReader(harnessHome())
-  const seeds: Record<string, number> = {}
-  for (const record of Array.isArray(records) ? records : []) {
-    if (record === null || typeof record !== 'object') continue
-    const header = (record as Record<string, unknown>).header
-    if (header === null || typeof header !== 'object') continue
-    const headerRecord = header as Record<string, unknown>
-    const id = typeof headerRecord.id === 'string' ? headerRecord.id : ''
-    if (!isActivitySessionId(id) || current[id] !== undefined) continue
-    let cached = null
-    try {
-      cached = await readCachedDocument(id)
-    } catch {
-      cached = null
-    }
-    // SessionHeader has no `updatedAt`; createdAt is the only header fallback.
-    const createdAt = typeof headerRecord.createdAt === 'number' && Number.isFinite(headerRecord.createdAt) ? headerRecord.createdAt : 0
-    const known = Math.max(cached ?? 0, createdAt)
-    // A corrupt/future cache timestamp must not pin activity forever.
-    const at = known > 0 ? Math.min(known, Date.now() + MAX_ACTIVITY_FUTURE_SKEW_MS) : 0
-    if (at > 0) seeds[id] = at
-  }
-  if (Object.keys(seeds).length > 0) ledger.record(seeds)
-  return ledger.snapshot()
+}
+
+/** Backfill only Sessions whose last prompt/creation is this recent (max retention). */
+export const ACTIVITY_BACKFILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+
+/** Projection-cache surface the backfill needs. */
+interface ActivityProjectionCache {
+  checkpointRowsForHeader(header: unknown): Record<string, { readonly val?: unknown, readonly ver?: unknown } | undefined> | undefined
+  write(session: unknown): Promise<void>
+}
+
+/** Data view returned by a read-mode `ctx.sessionData.open`. */
+interface ReadonlyActivityData {
+  readonly header: unknown
+  readonly inheritedEventCount: number
+  getStates(): unknown
+}
+
+/** `ctx.sessionData` slice the backfill reads. */
+interface ActivitySessionDataService {
+  open(id: string, options: { readonly mode: 'read' }): Promise<ReadonlyActivityData>
+}
+
+/** One `sessionQuery.listSessions()` record the backfill reads. */
+interface ActivitySessionRecord {
+  readonly header?: unknown
+  readonly live?: unknown
+  readonly persisted?: unknown
 }
 
 /**
- * Register the activity ledger lifecycle and read-only route.
- * @param {Record<string, unknown>} ctx - Host context.
- * @param {object} [options] - injection points for tests.
- * @param {Record<string, unknown>} [options.ledger] - ledger handle override.
- * @param {(id: string) => Promise<number | null>} [options.readCachedDocument] - cache reader.
- * @param {(ctx: Record<string, unknown>, ledger: Record<string, unknown>) => Promise<unknown>} [options.seedBaseline] - seeding function override.
- * @param {number} [options.seedWaitMs] - bounded cold-request seed wait.
- * @param {number} [options.seedBackoffMs] - immediate-serve window after a seed timeout/failure.
- * @returns {void}
+ * Write the one-time projection-cache row for Sessions stored before this
+ * projection existed. DSH's cold Session list serves summary views from cached
+ * rows only; a key never checkpointed has no row, so those Sessions would fall
+ * back to the prompt-time summary until opened. For each cold Session missing
+ * the key (within the retention horizon) this folds the state from its log
+ * through `ctx.sessionData`, writes the cache record via the projection cache,
+ * and lets the next Session-list read carry the projection value.
+ *
+ * This is a background, fail-soft startup pass: per-Session errors are
+ * swallowed and the rest continue. It is process-local and idempotent because
+ * a Session that already has the row is skipped.
+ * @param ctx - Host context.
+ * @param now - clock for the recency filter (tests).
+ * @param pinnedOverride - pinned Session ids (tests); read from the Host pin document otherwise.
+ * @returns how many cache records were written.
  */
-export function installSessionActivity(
-  ctx: HostContext,
-  options: {
-    ledger?: ActivityLedgerHandle
-    readCachedDocument?: (id: string) => Promise<number | null>
-    seedBaseline?: (hostCtx: HostContext, ledgerHandle: ActivityLedgerHandle) => Promise<unknown>
-    seedWaitMs?: number
-    seedBackoffMs?: number
-  } = {}
-) {
-  const ledger = options.ledger ?? createActivityLedger(harnessHome())
-  const seedWaitMs = options.seedWaitMs !== undefined && Number.isFinite(options.seedWaitMs) && options.seedWaitMs >= 0
-    ? options.seedWaitMs
-    : SEED_BASELINE_WAIT_MS
-  const seedBackoffMs = options.seedBackoffMs !== undefined && Number.isFinite(options.seedBackoffMs) && options.seedBackoffMs >= 0
-    ? options.seedBackoffMs
-    : SEED_TIMEOUT_BACKOFF_MS
-  const seedBaseline = typeof options.seedBaseline === 'function'
-    ? options.seedBaseline
-    : (hostCtx: HostContext, ledgerHandle: ActivityLedgerHandle) => seedActivityBaseline(hostCtx, ledgerHandle, { readCachedDocument: options.readCachedDocument })
-  let loadPromise: Promise<Record<string, number>> | null = null
-  let seedPromise: Promise<unknown> | null = null
-  let seedSettled = false
-  let seedBackoffUntil = 0
-  const ensureLoaded = () => {
-    if (loadPromise === null) {
-      loadPromise = Promise.resolve(ledger.load()).catch((error) => {
-        // A first-load failure (unreadable ledger) must be retryable: drop the
-        // cached wrapper and let a later request try again instead of serving
-        // the stale/empty memory forever.
-        loadPromise = null
-        throw error
-      })
+export async function backfillActivityProjection(ctx: HostContext, now = Date.now(), pinnedOverride?: ReadonlySet<string>): Promise<number> {
+  if (typeof ctx.get !== 'function' || ctx.sessionQuery === undefined || typeof ctx.sessionQuery.listSessions !== 'function') return 0
+  const cache = ctx.get('sessionProjectionCache') as ActivityProjectionCache | undefined
+  const dataService = ctx.get('sessionData') as ActivitySessionDataService | undefined
+  if (cache === undefined || typeof cache.checkpointRowsForHeader !== 'function' || typeof cache.write !== 'function') return 0
+  if (dataService === undefined || typeof dataService.open !== 'function') return 0
+  let pinnedIds = pinnedOverride
+  if (pinnedIds === undefined) {
+    try {
+      const pinned = await createSessionPinStore(harnessHome()).get()
+      pinnedIds = new Set(Array.isArray(pinned.pinned) ? pinned.pinned : [])
+    } catch {
+      pinnedIds = new Set()
     }
-    return loadPromise
   }
-  const ensureSeeded = () => {
-    if (seedPromise === null) {
-      seedPromise = ensureLoaded()
-        .then(() => seedBaseline(ctx, ledger))
-        .then(() => {
-          seedSettled = true
-          seedBackoffUntil = 0
-        })
-        .catch(() => {
-          // Listing/docs/load failure: keep serving the current map, back off
-          // the cold wait, and reset the seed promise so a later request after
-          // the backoff retries load + baseline instead of caching failure.
-          seedBackoffUntil = Date.now() + seedBackoffMs
-          seedPromise = null
-        })
+  let records: unknown
+  try {
+    records = await ctx.sessionQuery.listSessions()
+  } catch {
+    return 0
+  }
+  if (!Array.isArray(records)) return 0
+  const liveStore = ctx.get('sessions') as { get?(id: string): unknown } | undefined
+  let written = 0
+  for (const raw of records as readonly ActivitySessionRecord[]) {
+    if (raw === null || typeof raw !== 'object' || raw.header === null || typeof raw.header !== 'object') continue
+    const header = raw.header as { id?: unknown; createdAt?: unknown } & Record<string, unknown>
+    const id = typeof header.id === 'string' ? header.id : ''
+    if (id.length === 0 || raw.live === true || raw.persisted === false) continue
+    let rows: Record<string, { readonly val?: unknown, readonly ver?: unknown } | undefined> | undefined
+    try {
+      rows = cache.checkpointRowsForHeader(header)
+    } catch {
+      rows = undefined
     }
-    return seedPromise
-  }
-  const waitForSeeded = (maxMs = seedWaitMs) => {
-    if (seedSettled) return Promise.resolve()
-    if (Date.now() < seedBackoffUntil) return Promise.resolve()
-    return new Promise((resolve) => {
-      let settled = false
-      const finish = (timedOut: boolean) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        if (timedOut) seedBackoffUntil = Date.now() + seedBackoffMs
-        resolve(undefined)
+    const existingRow = rows !== null && rows !== undefined ? rows[SESSION_ACTIVITY_KEY] : undefined
+    if (existingRow !== undefined && existingRow.ver === SESSION_ACTIVITY_STATE_VERSION) continue
+    const summary = rows?.sessionListMetadata?.val
+    const lastPromptAt = summary !== null && typeof summary === 'object'
+      && typeof (summary as Record<string, unknown>).lastPromptAt === 'number'
+      ? (summary as Record<string, unknown>).lastPromptAt as number
+      : 0
+    const createdAt = typeof header.createdAt === 'number' && Number.isFinite(header.createdAt) ? header.createdAt : 0
+    const updatedAt = Math.max(createdAt, lastPromptAt)
+    if (!pinnedIds.has(id) && updatedAt > 0 && now - updatedAt > ACTIVITY_BACKFILL_MAX_AGE_MS) continue
+    // Another code path may have made the Session live while this pass ran.
+    if (typeof liveStore?.get === 'function' && liveStore.get(id) !== undefined) continue
+    try {
+      const data = await dataService.open(id, { mode: 'read' })
+      if (typeof liveStore?.get === 'function' && liveStore.get(id) !== undefined) continue
+      // The cache's write only reads readonlyView().getStates(); a read data
+      // view answers that for this one-shot checkpoint, without entering the
+      // Session or emitting session/created.
+      const checkpointSubject = {
+        id,
+        header: data.header,
+        inheritedEventCount: data.inheritedEventCount,
+        readonlyView: () => data
       }
-      const timer = setTimeout(() => finish(true), maxMs)
-      void ensureSeeded().then(() => finish(false), () => finish(true))
-    })
+      await cache.write(checkpointSubject)
+      written += 1
+    } catch {
+      // A corrupt/unavailable Session must not stop the remaining backfill.
+    }
+    if (written > 0 && written % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0))
   }
-  ctx.effect(() => {
-    void ensureSeeded()
-    const stop = typeof ctx.on === 'function'
-      ? ctx.on('session/event', (session: Record<string, unknown>, event: Record<string, unknown>) => {
-        const entry = activityFromEvent(session, event)
-        if (entry === null) return
-        ledger.record({ [entry.sessionId]: entry.time })
-      }, { global: true })
-      : null
-    return () => {
-      // Stop live updates first, then await the debounce timer + full write
-      // chain so Cordis/HMR cannot drop the last committed events.
-      if (typeof stop === 'function') stop()
-      return Promise.resolve(ledger.dispose()).catch(() => undefined)
-    }
-  }, `power-suite: session-activity ledger ${SESSION_ACTIVITY_ROUTE}`)
-  ctx.effect(() => ctx.connection.fetch.register({
-    path: SESSION_ACTIVITY_ROUTE,
-    methods: ['GET'],
-    requestBody: 'buffered',
-    fetch: async () => {
-      try {
-        // Cold start: wait (bounded) for the single-flight load AND one-time
-        // baseline so a fresh install's first request includes seeded history
-        // without letting a hung corpus listing block the route forever.
-        await waitForSeeded()
-        return sendJson(200, { sessions: ledger.snapshot() })
-      } catch {
-        // A broken ledger must not fail the browser's periodic card refresh.
-        return sendJson(200, { sessions: {} })
-      }
-    }
-  }), `power-suite: session-activity GET ${SESSION_ACTIVITY_ROUTE}`)
+  return written
+}
+
+/** The projection service slice the installer calls. */
+export interface SessionProjectionsService {
+  register(definition: unknown): unknown
+}
+
+/**
+ * Register the activity projection. The registration belongs to this plugin's
+ * fiber; releasing the plugin releases the key from the live drives.
+ * @param ctx - Host context.
+ * @returns when the projection registration has settled.
+ */
+export async function installSessionActivity(ctx: HostContext): Promise<void> {
+  const projections = ctx.sessionProjections as SessionProjectionsService | undefined
+  if (projections === undefined || typeof projections.register !== 'function') return
+  await projections.register(sessionActivityProjection)
+  // Cold Session-list rows read summary values from cached checkpoint rows only,
+  // so fill the missing rows in the background (never block plugin activation).
+  void backfillActivityProjection(ctx).catch(() => undefined)
 }

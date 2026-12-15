@@ -1341,11 +1341,12 @@ bottom 232/232), annotation S2/S5/S8 **7/0/0 each** (9.3/8.2/12.5 s,
 - `b6-2` needs a visible cold subagent row; when none is visible it first expands collapsed
   card rows with real `.psd-run-toggle` clicks (a normal user action) and only then reports
   the explicit environment SKIP, so a warmed/collapsed card does not make the check flaky.
-- The live pin-order oracles read the Host activity ledger (`$DSH_HOME/dsh-power-suite/session-activity.json`)
-  as the same source the card sorts by; this is read-only evidence. The client's own
-  activity poll can be up to 30 s stale, so after an unpin the relative order inside the
-  normal queue is recorded rather than hard-failed (the pinned ordering itself is
-  asserted in `r3-6`/`r3-7`/`r3-8`).
+- The live pin-order oracles read the `powerSuiteActivity` values from the same
+  Session-list projection snapshot the card sorts by (no activity ledger file is
+  read); this is read-only evidence. The values are live from the Session
+  controller, so after an unpin the relative order inside the normal queue still
+  is recorded rather than hard-failed (the pinned ordering itself is asserted in
+  `r3-6`/`r3-7`/`r3-8`).
 - The row-height check measures the live native Workspace project row as the reference and
   requires at least one rendered nested subagent row plus visible native session rows (it
   reveals/expands them like a user first); a shell-side row-height change shows up as an

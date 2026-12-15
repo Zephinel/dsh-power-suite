@@ -13,7 +13,6 @@ import { SETTINGS_ROUTE } from '../src/features/settings/host.ts'
 import { READ_ACKS_ROUTE } from '../src/features/read-acks/host.ts'
 import { SESSION_PINS_ROUTE } from '../src/features/session-pins/host.ts'
 import { SIDEBAR_WIDTH_ROUTE } from '../src/features/sidebar-width/host.ts'
-import { SESSION_ACTIVITY_ROUTE } from '../src/features/session-activity/host.ts'
 import { UPDATE_ROUTE } from '../src/features/update-check/host.ts'
 import { ROUTES, browserRoute } from '../src/shared/routes.ts'
 import {
@@ -55,7 +54,6 @@ const hostRoutes = new Set([
   READ_ACKS_ROUTE,
   SESSION_PINS_ROUTE,
   SIDEBAR_WIDTH_ROUTE,
-  SESSION_ACTIVITY_ROUTE,
   UPDATE_ROUTE
 ].map((route) => route.replace(/^\//u, '')))
 

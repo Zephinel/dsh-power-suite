@@ -215,7 +215,7 @@ if (!existsSync(resolve(root, 'CHANGELOG.md'))) failures.push('CHANGELOG.md is m
   try {
     const built = await import(`${pathToFileURL(resolve(root, 'lib/index.js')).href}?smoke=${Date.now()}`)
     if (typeof built.apply !== 'function') throw new Error('built Host entry has no apply()')
-    built.apply(stub)
+    await built.apply(stub)
     const route = routes.find((candidate) => candidate.path === '/api/power-suite.update')
     if (route === undefined) throw new Error('built Host entry did not register the update route')
     const originalFetch = globalThis.fetch

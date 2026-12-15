@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dwPendingSessionIds } from '../src/browser/dynamic-workspaces/activity.ts'
+import { dwActivityFromProjections, dwPendingSessionIds } from '../src/browser/dynamic-workspaces/activity.ts'
 
 /** Copy a value for strict deep equality. */
 const plain = (value) => structuredClone(value)
@@ -82,4 +82,18 @@ test('approval/plan-review kinds and the status-id fallback keep their flag', ()
   })
   assert.deepEqual(plain(run), ['approval', 'plan'],
     'an approval without its own sessionId still uses the status key, and no kind is dropped')
+})
+
+test('the Session-list projection supplies each activity time and skips malformed values', () => {
+  const activity = dwActivityFromProjections({
+    valid: { values: { powerSuiteActivity: 1_760_000_000_000, other: 5 } },
+    zero: { values: { powerSuiteActivity: 0 } },
+    noValues: {},
+    badType: { values: { powerSuiteActivity: 'soon' } },
+    notFinite: { values: { powerSuiteActivity: Number.NaN } },
+    absent: undefined
+  })
+  assert.deepEqual(activity, { valid: 1_760_000_000_000 })
+  assert.deepEqual(dwActivityFromProjections(undefined), {})
+  assert.deepEqual(dwActivityFromProjections(null), {})
 })

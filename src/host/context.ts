@@ -94,6 +94,7 @@ export interface HostContext {
   agentPresets: AgentPresetService
   workspaceRegistry: WorkspaceRegistryService
   webServer: { getOrigin(): string }
+  sessionProjections?: { register(definition: unknown): unknown }
   get(service: string): unknown
   [member: string]: unknown
 }

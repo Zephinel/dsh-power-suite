@@ -26,7 +26,6 @@ export const ROUTES = {
   readAcks: '/api/power-suite.read-acks',
   sessionPins: '/api/power-suite.session-pins',
   sidebarWidth: '/api/power-suite.sidebar-width',
-  sessionActivity: '/api/power-suite.session-activity',
   update: '/api/power-suite.update'
 } as const
 

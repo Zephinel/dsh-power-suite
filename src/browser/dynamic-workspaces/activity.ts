@@ -9,10 +9,35 @@
  * @module
  */
 
+import { SESSION_ACTIVITY_PROJECTION_KEY } from '../../shared/protocol.ts'
+
 /**
- * True last-activity timestamp: the newer of the Session summary and the Host
- * activity map.
- * @param activity - Host last-activity map.
+ * Read every Session's last-activity time from the client Session list's
+ * projection values (`projectionsBySession[id].values.powerSuiteActivity`).
+ * Missing/malformed values are omitted; the summary timestamp stays in charge.
+ * @param projectionsBySession - the Session list snapshot's projection records.
+ * @returns Session id → last-activity time.
+ */
+export function dwActivityFromProjections(projectionsBySession: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (projectionsBySession === null || typeof projectionsBySession !== 'object') return out
+  for (const [id, snapshot] of Object.entries(projectionsBySession as Record<string, unknown>)) {
+    if (typeof id !== 'string' || id.length === 0) continue
+    const values = snapshot !== null && typeof snapshot === 'object'
+      ? (snapshot as Record<string, unknown>).values
+      : undefined
+    const value = values !== null && typeof values === 'object'
+      ? (values as Record<string, unknown>)[SESSION_ACTIVITY_PROJECTION_KEY]
+      : undefined
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) out[id] = value
+  }
+  return out
+}
+
+/**
+ * True last-activity timestamp: the newer of the Session summary and the
+ * projected last-activity value.
+ * @param activity - last-activity map (from the Session projection views).
  * @param sessionId - Session identity.
  * @param summary - Session summary row.
  * @returns epoch milliseconds (0 when unknown).

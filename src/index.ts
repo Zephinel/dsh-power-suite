@@ -34,6 +34,7 @@ export const inject = [
   'agentPresets',
   'connection',
   'fs',
+  'sessionProjections',
   'sessionQuery',
   'webServer',
   'workspaceRegistry'
@@ -44,7 +45,7 @@ export const inject = [
  * @param {object} ctx - Host context.
  * @returns {void}
  */
-export function apply(ctx: HostContext) {
+export async function apply(ctx: HostContext) {
   installSessionArtifacts(ctx)
   installWorkspacePresets(ctx)
   installPromptHistory(ctx)
@@ -53,6 +54,6 @@ export function apply(ctx: HostContext) {
   installReadAcks(ctx)
   installSessionPins(ctx)
   installSidebarWidth(ctx)
-  installSessionActivity(ctx)
+  await installSessionActivity(ctx)
   installUpdateCheck(ctx)
 }

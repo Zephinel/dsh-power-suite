@@ -7355,7 +7355,15 @@ const probePin = {
             origin: summary.origin ?? null,
           }
     }
-    return { ok: true, ids: [...(snapshot.ids ?? [])], summaries }
+    const activity = {}
+    for (const id of snapshot.ids ?? []) {
+      const values = snapshot.projectionsBySession?.[id]?.values
+      const at = values !== null && values !== undefined && typeof values === 'object'
+        ? values.powerSuiteActivity
+        : undefined
+      if (typeof at === 'number' && Number.isFinite(at) && at > 0) activity[id] = at
+    }
+    return { ok: true, ids: [...(snapshot.ids ?? [])], summaries, activity }
   },
 }
 
@@ -7746,32 +7754,6 @@ function expectedPinnedRelativeOrder(state, targetA, targetB) {
 }
 
 /**
- * Read the Host's true last-activity ledger (`$DSH_HOME/dsh-power-suite/session-activity.json`),
- * the same source the card's pinned ordering uses. Read-only; used as the live
- * newest-activity-first oracle (the observable "Last active" text is relative and cannot
- * break ties between concurrently running Sessions).
- * @returns {Promise<{ ok: boolean, file: string | null, sessions: Record<string, number> }>} ledger data.
- */
-async function readHostActivityMap() {
-  const home = process.env.DSH_HOME && process.env.DSH_HOME.length > 0 ? process.env.DSH_HOME : path.join(homedir(), '.dsh')
-  const file = path.join(home, 'dsh-power-suite', 'session-activity.json')
-  try {
-    const raw = await readFile(file, 'utf8')
-    const doc = JSON.parse(raw)
-    if (doc !== null && typeof doc === 'object' && doc.sessions !== null && typeof doc.sessions === 'object') {
-      const sessions = {}
-      for (const [id, value] of Object.entries(doc.sessions)) {
-        if (typeof value === 'number' && Number.isFinite(value)) sessions[id] = value
-      }
-      return { ok: true, file, sessions }
-    }
-  } catch {
-    /* missing/corrupt ledger: the caller falls back to the baseline card order */
-  }
-  return { ok: false, file, sessions: {} }
-}
-
-/**
  * Expected newest-activity-first order of the run pins, from the Host activity ledger +
  * session summaries (the same effective time the card sorts by).
  * @param {object} page - Page wrapper.
@@ -7782,19 +7764,19 @@ async function expectedPinOrder(page, entries) {
   const ids = entries.map((entry) => entry.id).filter((id) => typeof id === 'string')
   if (ids.length === 0) return null
   const summaries = await page.eval(probePin.sessionSummaries).catch(() => null)
-  const activity = await readHostActivityMap()
   if (summaries === null || summaries.ok !== true) return null
+  const activity = summaries.activity ?? {}
   const effective = new Map()
   for (const id of ids) {
     const summary = summaries.summaries[id]
     const summaryAt = summary !== null && summary !== undefined && typeof summary.updatedAt === 'number' ? summary.updatedAt : 0
-    const hostAt = typeof activity.sessions[id] === 'number' ? activity.sessions[id] : 0
+    const hostAt = typeof activity[id] === 'number' ? activity[id] : 0
     effective.set(id, Math.max(summaryAt, hostAt))
   }
   const order = [...ids].sort((left, right) => effective.get(right) - effective.get(left))
   return {
     order,
-    source: activity.ok ? 'Host activity ledger + session summaries' : 'session summaries only (Host ledger unavailable)',
+    source: 'Session projection activity + session summaries',
     detail: order.map((id) => `${id.slice(0, 8)}…=${effective.get(id)}`).join(', ')
   }
 }
@@ -7810,15 +7792,15 @@ async function expectedNormalQueueOrder(page, entries) {
   const ids = entries.map((entry) => entry.id).filter((id) => typeof id === 'string')
   if (ids.length === 0) return null
   const summaries = await page.eval(probePin.sessionSummaries).catch(() => null)
-  const activity = await readHostActivityMap()
   if (summaries === null || summaries.ok !== true) return null
+  const activity = summaries.activity ?? {}
   const running = new Map()
   const effective = new Map()
   for (const id of ids) {
     const summary = summaries.summaries[id]
     running.set(id, summary !== null && summary !== undefined && summary.running === true)
     const summaryAt = summary !== null && summary !== undefined && typeof summary.updatedAt === 'number' ? summary.updatedAt : 0
-    const hostAt = typeof activity.sessions[id] === 'number' ? activity.sessions[id] : 0
+    const hostAt = typeof activity[id] === 'number' ? activity[id] : 0
     effective.set(id, Math.max(summaryAt, hostAt))
   }
   const order = [...ids].sort((left, right) => {
@@ -7827,7 +7809,7 @@ async function expectedNormalQueueOrder(page, entries) {
   })
   return {
     order,
-    source: activity.ok ? 'Host activity ledger + session summaries' : 'session summaries only (Host ledger unavailable)',
+    source: 'Session projection activity + session summaries',
     detail: order.map((id) => `${id.slice(0, 8)}…=${running.get(id) ? 'running' : 'idle'}/${effective.get(id)}`).join(', ')
   }
 }
@@ -9385,8 +9367,8 @@ async function runPinChecks({ page, results, state }) {
     const firstUnpinnedTitle = (await readCardPinState(page)).rows[firstUnpinned].title
     // The unpin removes the pin/tint immediately (asserted above) and the row is back in
     // the normal queue. Its exact head position there is pre-existing live-activity
-    // ordering: the running Session itself and the Host activity poll (up to 30 s stale)
-    // can legitimately re-sort it, so record the head position instead of hard-failing.
+    // ordering: the running Session itself and the Session projection can legitimately
+    // re-sort it, so record the head position instead of hard-failing.
     const queueHeadNote = firstUnpinnedTitle === targetA.title
       ? 'head of the normal queue'
       : `back in the normal queue behind newest live activity "${short(firstUnpinnedTitle, 30)}"`
@@ -9412,8 +9394,8 @@ async function runPinChecks({ page, results, state }) {
 
     // The rows must both be back in the normal queue; their relative order there is the
     // card's ordinary activity ordering, which can legitimately change while the run is
-    // in progress (the client's Host-activity poll is up to 30 s stale and the running
-    // Session keeps updating). The immediate requeue is asserted above via the head row;
+    // in progress (the running Session keeps updating its projection). The immediate
+    // requeue is asserted above via the head row;
     // here we record the observed vs live-oracle order instead of hard-failing on a
     // transient live-activity race (pin ordering itself is asserted in r3-6/r3-7/r3-8).
     const expectedQueueOrder = await expectedNormalQueueOrder(page, [
@@ -9424,7 +9406,7 @@ async function runPinChecks({ page, results, state }) {
     if (expectedQueueOrder !== null) {
       const expectedFirst = expectedQueueOrder.order[0] === targetA.id ? 'A' : 'B'
       const observedFirst = indexA < indexB ? 'A' : 'B'
-      queueNote += ` (live activity oracle: first ${expectedFirst} — ${expectedQueueOrder.source}: ${expectedQueueOrder.detail}; ${expectedFirst === observedFirst ? 'matches' : 'diverged: the client activity poll may be up to 30 s stale'})`
+      queueNote += ` (live activity oracle: first ${expectedFirst} — ${expectedQueueOrder.source}: ${expectedQueueOrder.detail}; ${expectedFirst === observedFirst ? 'matches' : 'diverged: the projection values may still be settling'})`
     } else {
       queueNote += ' (activity oracle unavailable)'
     }

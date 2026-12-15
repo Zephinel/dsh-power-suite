@@ -20,7 +20,7 @@
 import { ACTIVE_PROJECT_DAYS, RECENT_SESSION_MINUTES } from '../../shared/protocol.ts'
 import type { Settings } from '../../shared/protocol.ts'
 import { ROUTES, browserRoute } from '../../shared/routes.ts'
-import { dwEffectiveUpdatedAt, dwPendingSessionIds } from './activity.ts'
+import { dwActivityFromProjections, dwEffectiveUpdatedAt, dwPendingSessionIds } from './activity.ts'
 import {
   DW_ATMOS_HUES,
   DW_ATMOS_PALETTES,
@@ -1663,8 +1663,6 @@ function dwClearNativeAtmospheres() {
     /** Longest Session id the Host accepts in a read-acks document. */
     const DW_ACK_MAX_ID_LENGTH = 200
 
-    /** Authenticated Host route exposing true last-activity timestamps. */
-    const DW_ACTIVITY_ROUTE = browserRoute(ROUTES.sessionActivity)
 
     /**
      * Read the persisted acknowledgement baselines: Session id → the effective
@@ -1900,79 +1898,6 @@ function dwClearNativeAtmospheres() {
       if (pending.size <= DW_ACK_MAX_ENTRIES) return pending
       const entries = [...pending.entries()].sort((left, right) => (right[1] - left[1]) || left[0].localeCompare(right[0]))
       return new Map(entries.slice(0, DW_ACK_MAX_ENTRIES))
-    }
-
-    /**
-     * Merge a fresh Host activity map monotonically: per-id max(previous, next),
-     * then prune ids no longer present in a non-empty Session catalog. A partial
-     * response, a cold-seed timeout or an HMR overlap therefore cannot drop a
-     * Session's known activity; only a catalog that no longer lists the Session
-     * removes it. When the catalog is empty or still loading, previous entries
-     * are kept untouched (no prune) so known activity survives until a real
-     * catalog arrives. The client bundle is an unexported module-loader closure,
-     * so this rule is not unit-tested in the node harness (stated gap).
-     * @param {Record<string, number>} previous - current client activity map.
-     * @param {Record<string, number>} incoming - Host response map.
-     * @param {readonly string[] | null} sessionIds - current Session catalog ids.
-     * @returns {Record<string, number>} merged/pruned map.
-     */
-    function dwMergeActivityMaps(
-      previous: Record<string, number>,
-      incoming: Record<string, number>,
-      sessionIds: readonly string[] | null
-    ): Record<string, number> {
-      const next: Record<string, number> = {}
-      if (previous !== null && typeof previous === 'object') {
-        for (const [id, time] of Object.entries(previous)) {
-          if (typeof time === 'number' && Number.isFinite(time) && time > 0) next[id] = time
-        }
-      }
-      if (incoming !== null && typeof incoming === 'object') {
-        for (const [id, time] of Object.entries(incoming)) {
-          if (typeof time !== 'number' || !Number.isFinite(time) || time <= 0) continue
-          const current = next[id]
-          if (current === undefined || time > current) next[id] = time
-        }
-      }
-      if (Array.isArray(sessionIds) && sessionIds.length > 0) {
-        const allowed = new Set(sessionIds)
-        for (const id of Object.keys(next)) {
-          if (!allowed.has(id)) delete next[id]
-        }
-      }
-      return next
-    }
-
-    /**
-     * Read the Host-backed last-activity map. A missing route (older Host) or a
-     * transport failure reads as null and leaves summary timestamps in charge.
-     * @returns {Promise<Record<string, number> | null>} Session id → activity time, or null.
-     */
-    async function dwFetchSessionActivity(): Promise<Record<string, number> | null> {
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), DW_ACK_REQUEST_TIMEOUT_MS)
-      try {
-        const response = await fetch(appUrl(DW_ACTIVITY_ROUTE), {
-          credentials: 'same-origin',
-          headers: { accept: 'application/json' },
-          signal: controller.signal
-        })
-        if (!response.ok) return null
-        const payload = await response.json() as { sessions?: unknown } | null
-        const sessions = payload !== null && typeof payload === 'object' ? payload.sessions : null
-        if (sessions === null || typeof sessions !== 'object' || Array.isArray(sessions)) return null
-        const activity: Record<string, number> = {}
-        for (const [id, at] of Object.entries(sessions)) {
-          if (typeof id !== 'string' || id.length === 0) continue
-          if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) continue
-          activity[id] = at
-        }
-        return activity
-      } catch {
-        return null
-      } finally {
-        window.clearTimeout(timer)
-      }
     }
 
     /**
@@ -3006,7 +2931,10 @@ interface PanelWheelEvent {
       const [showAll, setShowAll] = React.useState(false)
       const [collapsedParents, setCollapsedParents] = React.useState<Set<string>>(() => new Set())
       const [ackedBaselines, setAckedBaselines] = React.useState<Map<string, number>>(dwReadAckedBaselines)
-      const [sessionActivity, setSessionActivity] = React.useState<SessionActivity>({})
+      const sessionActivity = React.useMemo(
+        () => dwActivityFromProjections(sessions?.projectionsBySession),
+        [sessions]
+      )
       const [now, setNow] = React.useState(() => Date.now())
       // The row "..." menu is the shared native context-menu popup, opened
       // against this feature's own captured-target kind. The contribution
@@ -3654,12 +3582,12 @@ interface PanelWheelEvent {
         dwWriteAckedBaselines(ackedBaselines)
       }, [ackedBaselines])
 
-      // Keep the card's Host-backed state in sync on mount, on window focus, on
-      // visibility, and every 30 s: merge the shared read-acks document, retry
-      // any queued migration/increased-baseline pushes (a failed or timed-out
-      // POST stays queued for the next cycle), and refresh the true
-      // last-activity map driving card retention/time. Missing routes (older
-      // Host) degrade silently to the local summaries.
+      // Keep the card's Host-backed read acknowledgements in sync on mount, on
+      // window focus, on visibility, and every 30 s: merge the shared read-acks
+      // document and retry any queued migration/increased-baseline pushes (a
+      // failed or timed-out POST stays queued for the next cycle). The
+      // last-activity map now comes from the Session summary's projection view,
+      // so there is no activity route to fetch here.
       React.useEffect(() => {
         let disposed = false
         const sync = async () => {
@@ -3675,18 +3603,6 @@ interface PanelWheelEvent {
               }
             }
             if (!disposed && ackedPendingPushRef.current.size > 0) await flushAckedPush()
-            if (!disposed) {
-              const activity = await dwFetchSessionActivity()
-              if (!disposed && activity !== null) {
-                // Monotonic per-id merge (plus prune against a non-empty
-                // catalog) so a partial/cold/HMR-overlap response can never
-                // regress a known Session's activity.
-                setSessionActivity((previous) => {
-                  const ids = latestRef.current?.sessions?.ids
-                  return dwMergeActivityMaps(previous, activity, Array.isArray(ids) ? ids : null)
-                })
-              }
-            }
           } catch (error) {
             // The card sync must never surface an unhandled rejection; the next
             // poll/focus retries with the same pending state.

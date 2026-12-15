@@ -289,10 +289,10 @@
   The card's open/closed state is not persisted.
 - **Client-side derivation, Host-backed state.** The buckets and card rows are
   derived in the browser from the Session, status, and Workspace stores, but the
-  card's read marks and activity times come from Host routes
-  (`api/power-suite.read-acks`, `api/power-suite.session-activity`), and the two
-  retention windows come from the shared settings route. Those Host routes need
-  a plugin Host recompose after upgrading (reload the plugin / restart the Host
+  card's read marks come from the Host route `api/power-suite.read-acks`, its
+  activity times from the `powerSuiteActivity` Session projection, and the two
+  retention windows from the shared settings route. Those Host surfaces need a
+  plugin Host recompose after upgrading (reload the plugin / restart the Host
   process; no DSH restart). A change from another device can still lag one
   snapshot/poll.
 - **Some row detail is hover-only.** A card row shows only its leading glyph,
@@ -333,13 +333,11 @@
   single-flight and publication forward-merges, so a stale load cannot clobber a
   newer record; `record()` awaits the same load in the serialized chain and
   `get()` returns current. These read-error/race paths are unit/`chmod`-tested
-  only (store-level stress, **not** a real multi-process Host), not live-forced. The sync awaits the actual in-flight push promise before fetching
-  activity (so no push is in flight when the activity request starts), which can
-  delay that fetch by the push duration. The browser `localStorage` cache is per
-  browser origin, while the Host documents are shared per `$DSH_HOME`. The two
-  Host routes need a plugin reload / Host recompose after upgrading, and the
-  migration POST runs **per mount** (it re-uploads the browser's local cache each
-  time), not once per upgrade.
+  only (store-level stress, **not** a real multi-process Host), not live-forced.
+  The browser `localStorage` cache is per browser origin, while the Host
+  documents are shared per `$DSH_HOME`. The Host routes need a plugin reload /
+  Host recompose after upgrading, and the migration POST runs **per mount** (it
+  re-uploads the browser's local cache each time), not once per upgrade.
 - **One-time read-mark caveat from the superseded mtime build.** During the
   short-lived mtime-floor iteration some acknowledgement baselines were inflated
   (for example `78f7a4a7…`). Baselines are max-monotonic: opening the Session
@@ -347,62 +345,21 @@
   may stay acknowledged longer than its real history warrants. It has already
   left the card's retention window, so the visible symptom is gone; fresh
   installs and Sessions touched after the ledger fix are unaffected.
-- **Activity is exact only for allowlisted events the Host observed.** The
-  event-sourced ledger records committed `session/event` times live for the
-  explicit `ACTIVITY_EVENT_TYPES` allowlist covering known activity-bearing
-  families (turns/steps/messages, tools incl. PTC dispatch, jobs, commands, compaction,
-  subagent state, goal/todo, approvals and selection actions,
-  workspace/deliverable/schedule changes, team traffic, image/offload, feedback,
-  inbox splice, LLM retry, tool-workflow progress, plus
-  `hook/invoked`/`hook/result` for forward compatibility even though this kernel
-  emits no hook events; `ptc-mode` is not a Session event and is excluded), so
-  long, interrupted, and failed turns that end while the Host runs report
-  exactly. The explicit
-  `NON_ACTIVITY_EVENT_TYPES` metadata (request headers/context, titles and their
-  LLM requests, end seeds, delivery acknowledgements, web search requests),
-  seed-pattern variants, and **unknown future/plugin event types never advance
-  activity** — they are under-reported until the allowlist grows, never
-  fabricated. Sessions that existed before install rely on a one-time
-  projection-cache baseline (`max(timeContext.lastMessageTime,
-  lastInjectionTime)`, else header **`createdAt` only** — SessionHeader has no
-  `updatedAt`), so a historical, seed-only, or no-cache completion can be
-  under-reported. Cache/header baseline times are clamped to `now + 60 s` (a
-  corrupt future value cannot pin activity), while live committed `event.time`
-  is trusted unclamped. Writes are **best-effort read-merge-writes**: sequential
-  external writes are preserved, but interleaving concurrent writers can lose
-  one side (TOCTOU; no cross-process lock), designed for a normal single Host
-  plus overlapping HMR rather than multi-host coordination. An abrupt process
-  crash before the 750 ms flush can lose the last debounce window (no `fsync`),
-  and a failed disk write keeps the map in memory without durability (flush and
-  dispose still resolve; the stopped listener will not retry that write; temp
-  cleanup is best-effort and stale `*.tmp` is not swept; dispose does not await
-  an in-flight ledger load). A first cold request may wait up to 5 s for a seed
-  that is still pending; if that wait times out, the route serves the current map
-  for the next 30 s without waiting while background seeding continues, and a
-  permanently hung listing can cause another ≤5 s wait after each backoff
-  window. A seed that **fails/rejects** may set the immediate-serve backoff, but
-  that attempt settles; the Host resets the seed promise so a later request
-  retries, and seeded history can appear after recovery. A `listSessions()`
-  rejection is swallowed inside the baseline and settles that attempt without
-  retry; per-session cache-document read failures are skipped. A non-ENOENT
-  **ledger load** failure is retryable: it keeps memory, resets the load/seed
-  promises with the existing 30 s backoff, and the route answers **`200`
-  snapshot/empty, never 500**; after recovery the next GET after the backoff
-  retries load + seed and returns the recovered entries, while during the backoff
-  a GET may serve current/empty memory `200`. Only **ENOENT** counts as empty for
-  the ledger; other read errors never schedule an empty rewrite and abort a write
-  that cannot read the document. The client merges activity per-id with `max(previous, next)` and
-  prunes only against a non-empty Session catalog, so partial/empty responses
-  and HMR overlap cannot drop known activity; a genuinely empty catalog never
-  prunes (stale entries may remain but no rows show), and a genuine clear does
-  not take effect while the catalog still lists the Session — it applies on
-  reload or after the Session leaves the catalog. That client merge has no
-  node-test harness. The ledger is a `$DSH_HOME`-shared Host file capped at
-  5000 Sessions (oldest entries drop; profiles sharing a home share it), the
-  route serves a live snapshot with no document scan/TTL, and Host code changes
-  need a plugin Host recompose. The **native sidebar keeps the catalog
-  last-prompt times**, so sidebar times can disagree with the card for long runs;
-  after the window expires, retention arithmetic still removes completed rows.
+- **Activity comes from the Session projection, with a one-time backfill.** The
+  `powerSuiteActivity` state folds committed event times for the 55-type
+  allowlist from the Session's `createdAt`; explicit metadata types, seed
+  variants and unknown future/plugin events do not advance it, so a new activity
+  type can be under-reported until the allowlist grows. A fork ignores its
+  inherited event prefix, `stateVersion` 1 invalidates cached rows when the fold
+  changes, and Sessions stored before the projection existed have no summary
+  row until the background backfill folds their logs (recent Sessions within
+  the 30-day retention horizon, plus any pinned Session regardless of age);
+  before that they fall back to the summary `updatedAt` (the prompt time) and
+  after a page load could need a refresh to show the new value.
+  The **native sidebar keeps the catalog last-prompt times**, so sidebar times
+  can disagree with the card for long runs; after the window expires, retention
+  arithmetic still removes completed rows. The old `session-activity.json` is on
+  disk unread, and Host changes need a plugin Host recompose.
 - **The rainbow ring is decoration for the current row only.** Only the Session
   open in the main view is ringed; merely-running and unopened completed rows are
   not. The animated ring needs Chromium's `@property` — other engines render a

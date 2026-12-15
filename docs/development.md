@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node.js `^24.22.3 || >=26.13.1` — the requirement of the DSH 0.3.0 runtime this bundle installs into (`engines.node` mirrors it). The repository's own tests import the TypeScript Host sources through Node's native type stripping, which needs only Node 22.18+; CI runs on Node 24.
-- npm — run `npm ci` once; it installs esbuild and TypeScript as dev dependencies.
+- npm — run `npm ci` once; it installs esbuild, TypeScript and zod as dev dependencies (zod is bundled into the Host entry).
 - A DeepSeek Harness profile that can install local bundles (`web` by default).
 
 `npm run typecheck:browser` typechecks the browser entry against a DOM-lib
@@ -55,7 +55,7 @@ sites) and fails when an `any` token re-enters the code (comments and string
 literals are stripped first, so aliases, unions and generics count). It is a
 lexical tripwire, not a proof: implicit `any` is already covered by `strict`. DSH platform boundaries use `src/host/context.ts` (structural Host context,
 including the opaque `FsTarget`/`FileInfo` shapes) and `src/host/errors.ts`
-(unknown thrown values). `npm ci` installs esbuild, TypeScript and `@types/node` as dev dependencies;
+(unknown thrown values). `npm ci` installs esbuild, TypeScript, `@types/node` and zod as dev dependencies;
 `npm run build` emits only the gitignored `lib/` entries, and the typecheck
 itself emits nothing. The browser entry is an ES module (`src/client.js` plus
 `src/browser/`) that the build bundles into the classic script the shell loads;

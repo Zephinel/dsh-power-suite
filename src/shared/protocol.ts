@@ -50,3 +50,6 @@ export const DEFAULT_SETTINGS: Settings = {
   recentSessionMinutes: 120,
   activeProjectDays: 7
 }
+
+/** Client-visible Session projection key carrying each Session's last-activity time. */
+export const SESSION_ACTIVITY_PROJECTION_KEY = 'powerSuiteActivity'
