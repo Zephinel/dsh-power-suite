@@ -39,7 +39,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 ### Current gates (2026-12-15, Node 24.24.0)
 
 - `npm run build`: **`lib/index.js` 834.8 kB** (Host ESM bundle, including the bundled zod) and
-  **`lib/client.js` 955.1 kB** (ESM `src/client.js` + `src/browser/` bundled to a
+  **`lib/client.js` 955.4 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
 - `npm test`: **445 tests, 445 passed, 0 failed**, **37 test files** (in a
@@ -3563,7 +3563,7 @@ through CDP in the suite.
 - **实现**：`src/features/session-activity/host.ts` 改成 `sessionActivityProjection`（key `powerSuiteActivity`，stateVersion 1，Zod state/view schema；`wire.summary` 默认 true）。state 形状 `{ lastActivityAt, inheritedEventCount }`；`apply` 对显式 allowlist 的 `event.time` 取 max，`event.seq < inheritedEventCount` 忽略。`installSessionActivity` 之后启动后台一次性 backfill：对 30 天 retention horizon 内、或 pinned 的、无 `powerSuiteActivity` cache row（或 row 的 ver 不等于 stateVersion）的 cold Session 用 `ctx.sessionData.open(read)` 折叠，并通过 `ctx.sessionProjectionCache.write` 写入该 session 的 checkpoint 行（pass a read data view as readonlyView，不进入/不 announce Session）。删除旧 ledger/store、`session-activity` 路由（ROUTES 16 → 15 条）、`session/event` listener、baseline seed 与 30 秒活动轮询；`src/index.ts` 的 `apply` 改 async 并 inject `sessionProjections`，built-entry smoke 改为 await `apply`。客户端新增 `dwActivityFromProjections`，从 `sessions.projectionsBySession[id].values.powerSuiteActivity` 读取活动时间，替换原 fetch/merge state。
 - **测试**：`test/session-activity.test.js` 重写为投影语义（init、allowlist、max、状态引用、inherited 前缀、install），`test/dynamic-workspaces-panel.test.js` 加 projection 提取测试、`test/session-activity.test.js` 加 backfill 过滤/version/pinned、payload 透传、取消与注册失败处理测试（12 条）；protocol-contract 删除 session-activity 路由。
 - **提交后复审加固**：注册失败改为 logger.warn 并返回，不再让后续 `installUpdateCheck` 丢失；backfill 用 `ctx.effect` 的 disposed flag，在循环与 await open 后检查；`apply` 恢复 `isSyntheticSeedEvent` 判断与原 ledger 语义对齐。
-- **门禁**：`npm run check` PASS；Node **445/445**、37 test files、**104 TypeScript modules**、1 JavaScript module、docs links **30** 个 Markdown 文件、pack **83** 条目；build host **834.8 kB**（含 bundled zod）、client **955.1 kB**；`npm test`、`npm run check:docs-links` 与 `node scripts/check-docs-audit.mjs --scan`（6 host-version claims match `0.3.0-rc.2`）通过。
+- **门禁**：`npm run check` PASS；Node **445/445**、37 test files、**104 TypeScript modules**、1 JavaScript module、docs links **30** 个 Markdown 文件、pack **83** 条目；build host **834.8 kB**（含 bundled zod）、client **955.4 kB**；`npm test`、`npm run check:docs-links` 与 `node scripts/check-docs-audit.mjs --scan`（6 host-version claims match `0.3.0-rc.2`）通过。
 - **证据边界**：未在运行中的 Web 实例里重验新 projection 通过 Session summary 推送到客户端或 backfill 的 cache 写入（Host 需 reload）；由投影/backfill 单测、typecheck、构建、`check:release` 的隔离 web 启动检查与 `npm run check` 覆盖。旧 JSON 保留未删，read-acks/pins 未动。
 
 ## 2026-12-15 — Settings segmented controls reuse Intelligent UI, first click fixed
@@ -3573,3 +3573,10 @@ through CDP in the suite.
 - **Live GUI evidence** (`ego-browser`, real 0.3.0-rc.2 GUI, rebuilt client bundle): before the save fix, clicking 2 hours produced focus at 101 ms, `disabled`/fieldset-disabled and `focusout` at 121 ms, selected at 1050 ms. With the final build, clicking 12 hours produced focus at 249 ms, `aria-busy` at 293 ms and `data-selected=true` at 294 ms while focus stayed on the input, no disabled transition or focusout; the Host confirm cleared `aria-busy` at 496 ms. The three choice groups had 0 `.psf-rainbow-focus` labels and no rainbow pseudo-element; computed styles matched the Intelligent UI values (10 px track radius, 8 px pill, 12 px font, layer-1 selected pill, 1 px/8 % shadow), the shell focus outline rule existed, and the track stayed `overflow: visible` so the outline cannot be clipped. The clicked value persisted and the original 6 hours setting was restored.
 - **Gate**: `npm run check` PASS — Node **445/445**, 37 test files, **104 TypeScript modules**, docs links **30**, pack **83**; build host **834.8 kB**, client **955.1 kB**.
 - **Evidence boundary**: measured in Chromium on the live GUI only; the failed-POST rollback path was not live-forced, and the settings page has no React node-test harness.
+
+## 2026-12-15 — Environment Artifacts tray icon matches the folder glyph width
+
+- **Change**: the Session panel Environment row keeps its open-tray glyph, but `TrayIcon` now draws in a 16-unit viewBox with path x 1.5–14.5 and a 1 px `non-scaling-stroke`; the previous 24-unit viewBox left only ~10.7 px of visible path in the 16 px icon box.
+- **Live GUI measurement** (`ego-browser`, real 0.3.0-rc.2 GUI): both Environment icon containers are 16×16 at the same x; the native `folder-close` `<use>` bbox is 12.991 × 11.779 and the Artifacts path bbox is 13 × 11.55. A zoomed screenshot of the Environment block shows both glyphs sharing the same left edge and visual width; the tray's stroked envelope shape is otherwise unchanged. Settings copy/route and the Files-header Artifacts action were not touched.
+- **Gate**: `npm run check` PASS — Node **445/445**, 37 test files, **104 TypeScript modules**, docs links **30**, pack **83**; build host **834.8 kB**, client **955.4 kB**.
+- **Evidence boundary**: measured in Chromium on the live GUI with the rebuilt client bundle; no automated node test asserts SVG path bounds.

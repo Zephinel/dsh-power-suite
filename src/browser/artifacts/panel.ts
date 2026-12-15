@@ -334,16 +334,24 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
       width: size,
       height: size,
       className: typeof props?.className === 'string' ? props.className : undefined,
-      viewBox: '0 0 24 24',
+      // Match the native 16-unit product glyphs (folder-close spans 1.5–14.5)
+      // so the Environment row's Artifacts glyph is as wide as the folder above.
+      viewBox: '0 0 16 16',
       fill: 'none',
       stroke: 'currentColor',
-      strokeWidth: 1.5,
+      strokeWidth: 1,
       strokeLinecap: 'round',
       strokeLinejoin: 'round',
       'aria-hidden': true
     },
-    React.createElement('path', { d: 'M4 13.5 6.2 5.8A2 2 0 0 1 8.1 4.4h7.8a2 2 0 0 1 1.9 1.4L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z' }),
-    React.createElement('path', { d: 'M4 13.5h4.6l1.2 2h4.4l1.2-2H20' }))
+    React.createElement('path', {
+      vectorEffect: 'non-scaling-stroke',
+      d: 'M1.5 8.75 3.1 3.15A1.6 1.6 0 0 1 4.65 2.05H11.35A1.6 1.6 0 0 1 12.9 3.15L14.5 8.75V12.15A1.45 1.45 0 0 1 13.05 13.6H2.95A1.45 1.45 0 0 1 1.5 12.15Z'
+    }),
+    React.createElement('path', {
+      vectorEffect: 'non-scaling-stroke',
+      d: 'M1.5 8.75h3.7l.85 1.55h3.9l.85-1.55h3.7'
+    }))
   }
 
   /**

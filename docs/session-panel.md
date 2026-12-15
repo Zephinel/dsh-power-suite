@@ -46,6 +46,10 @@ styled with the panel's own row contract (`[data-session-panel-row]`,
   the panel overlay if it was floating.
 - It works whether the Files tab is already mounted or not. With the right
   Sidebar closed, opening the tab reveals the column first.
+- The row uses the same open-tray glyph as the Files-header Artifacts action,
+  with a 16-unit viewBox whose visible path spans 13 units; that matches the
+  native `folder-close` glyph's 12.99-unit width, so the Environment icon column
+  stays aligned. The 1 px stroke is non-scaling at every glyph size.
 - The row is a shortcut, not a second list: it carries no count and fetches
   nothing itself. The artifacts view keeps its own loading, empty and error
   states, and its **Back**, **Esc** and filter behavior are unchanged.
