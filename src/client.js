@@ -69,10 +69,10 @@ window.__ModuleLoader__.load({
     const ReactDOM = require('react-dom')
     // The shell seeds this module into every Web bundle; keep the feature
     // declarative when a foreign host omits it instead of failing to load.
-    /** @type {Partial<typeof import('@deepseek-ai/dsh-client-ui-primitives')>} */
+    /** @type {Partial<typeof import('@deepseek-ai/dsh-client-ui-primitives/client')>} */
     const uiPrimitives = (() => {
       try {
-        return require('@deepseek-ai/dsh-client-ui-primitives')
+        return require('@deepseek-ai/dsh-client-ui-primitives/client')
       } catch {
         return {}
       }

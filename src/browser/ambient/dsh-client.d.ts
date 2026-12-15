@@ -152,7 +152,7 @@ interface DshModuleLoader {
 interface DshRequire {
   (specifier: 'react'): typeof import('react')
   (specifier: 'react-dom'): typeof import('react-dom')
-  (specifier: '@deepseek-ai/dsh-client-ui-primitives'): typeof import('@deepseek-ai/dsh-client-ui-primitives')
+  (specifier: '@deepseek-ai/dsh-client-ui-primitives/client'): typeof import('@deepseek-ai/dsh-client-ui-primitives/client')
   (specifier: string): unknown
 }
 
