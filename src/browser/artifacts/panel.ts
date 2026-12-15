@@ -27,6 +27,11 @@ import {
 } from './model.ts'
 import type { FilesArtifactsState } from './model.ts'
 import {
+  requestArtifactsView,
+  subscribeArtifactsViewRequests,
+  takeArtifactsViewRequest
+} from './view-request.ts'
+import {
   REMIX_ARROW_LEFT_LINE,
   REMIX_BOOK_OPEN_LINE,
   REMIX_CHECK_LINE,
@@ -49,6 +54,7 @@ import {
   openArtifactPreview
 } from './urls.ts'
 import type { ArtifactSidebarRight, SessionArtifact, SessionArtifactList } from './urls.ts'
+import { artifactsRowIsForSidebar } from './row-scope.ts'
 
 /** Namespace-bound translate seat used by the panel and the action. */
 export type ArtifactsTranslate = (key: string, params?: Record<string, unknown>) => string
@@ -70,6 +76,15 @@ export interface ArtifactsPanelProps {
   t: ArtifactsTranslate
   sidebarRight: ArtifactSidebarRight
   onBack?: () => void
+  [key: string]: unknown
+}
+
+/** Props the Session panel Environment row receives. */
+export interface ArtifactsEnvironmentRowProps {
+  t: ArtifactsTranslate
+  sidebarRight: ArtifactSidebarRight
+  sessionId?: string
+  dismissOverlay?: () => void
   [key: string]: unknown
 }
 
@@ -777,6 +792,26 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
       dispatch({ type: 'session' })
     }, [sessionId])
 
+    // Another power-suite surface (the Session panel's Artifacts row) can ask
+    // this action to show its view. The Files page can exist in several panes,
+    // so only the action in the pane `openTab('files')` lands on consumes the
+    // per-Session request: the active docked pane, else the first docked pane
+    // when a floating pane currently holds focus.
+    React.useEffect(() => {
+      const consume = (): void => {
+        const button = buttonRef.current
+        const pane = button instanceof HTMLElement ? button.closest('[data-dockkit-pane]') : null
+        if (!(pane instanceof HTMLElement)) return
+        const owner = (button instanceof HTMLElement ? button.closest('[data-sidebar-right-session]') : null) ?? document
+        const target = owner.querySelector('[data-dockkit-pane][data-dockkit-pane-active]')
+          ?? owner.querySelector('[data-dockkit-pane][data-dockkit-column="0"]')
+        if (pane !== target) return
+        if (takeArtifactsViewRequest(sessionId)) dispatch({ type: 'open' })
+      }
+      consume()
+      return subscribeArtifactsViewRequests(consume)
+    }, [sessionId])
+
     // Esc returns to Files, but only when the artifacts filter menu is not the
     // current Esc target (its own handler closes the menu first).
     React.useEffect(() => {
@@ -851,7 +886,63 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
   }
 
   /**
-   * Register the artifacts dictionaries and the Files-header action.
+   * Session panel Environment row that reveals this Session's artifacts view in
+   * the right Sidebar. The panel row itself does not carry the list; it only
+   * opens the existing Files-tab view.
+   * @param props - Session scope, injected copy and the right-Sidebar face.
+   * @returns one native-style Environment row rendered as a button, or null for
+   *   a Session the root right Sidebar does not serve (an embedded side chat).
+   */
+  function ArtifactsEnvironmentRow(props: ArtifactsEnvironmentRowProps): ReactElement | null {
+    const { t, sidebarRight, sessionId, dismissOverlay } = props
+    const mounted = sidebarRight.mounted
+    const hasMountedSnapshot = mounted !== undefined && typeof mounted.getSnapshot === 'function'
+    const mountedSessionId = React.useSyncExternalStore(
+      React.useCallback((listener: () => void) => {
+        return hasMountedSnapshot && typeof mounted.subscribe === 'function' ? mounted.subscribe(listener) : () => undefined
+      }, [mounted, hasMountedSnapshot]),
+      React.useCallback(() => {
+        if (!hasMountedSnapshot) return undefined
+        const value = mounted.getSnapshot()
+        return value === undefined ? null : String(value)
+      }, [mounted, hasMountedSnapshot]),
+      () => undefined
+    )
+    if (!artifactsRowIsForSidebar(sessionId, mountedSessionId)) return null
+    const open = (): void => {
+      if (!artifactsRowIsForSidebar(sessionId, mountedSessionId)) return
+      if (typeof sessionId === 'string' && sessionId.length > 0) requestArtifactsView(sessionId)
+      const openTab = sidebarRight.openTab
+      if (typeof openTab !== 'function') {
+        takeArtifactsViewRequest(sessionId ?? '')
+        return
+      }
+      try {
+        openTab.call(sidebarRight, 'files')
+      } catch {
+        // A host without the Files page type keeps the rest of the panel usable.
+        takeArtifactsViewRequest(sessionId ?? '')
+        return
+      }
+      if (typeof dismissOverlay === 'function') dismissOverlay()
+    }
+    return React.createElement('div', {
+      'data-session-panel-row': '',
+      'data-ps-artifacts-entry': ''
+    }, React.createElement('button', {
+      type: 'button',
+      'data-row-part': 'body',
+      'aria-label': t('panel.title'),
+      title: t('entry.open'),
+      onClick: open
+    },
+    React.createElement('span', { 'data-row-part': 'icon', 'aria-hidden': true }, TrayIcon({ size: 16 })),
+    React.createElement('span', { 'data-row-part': 'content' }, t('panel.title'))))
+  }
+
+  /**
+   * Register the artifacts dictionaries, the Files-header action and the
+   * Session panel's Environment row.
    * @param ctx - client root context.
    * @returns void
    */
@@ -867,6 +958,13 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
       locale: ARTIFACTS_NS,
       inject: () => ({ t, sidebarRight: ctx.sidebarRight })
     }, ArtifactsFilesAction)), 'power-suite: session-artifacts Files action')
+    ctx.effect(() => ctx.slots.inject('conversation.session.panel.environment.row', () => ctx.slots.register({
+      name: 'conversation.session.panel.environment.row',
+      id: 'power-suite.artifacts-entry',
+      order: 50,
+      locale: ARTIFACTS_NS,
+      inject: () => ({ t, sidebarRight: ctx.sidebarRight })
+    }, ArtifactsEnvironmentRow)), 'power-suite: session-artifacts Environment row')
   }
 
   return { ArtifactsPanel, ArtifactsFilesAction, installArtifacts }

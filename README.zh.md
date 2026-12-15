@@ -46,7 +46,7 @@ dsh web
 
 ![产物面板：生成文件与提供附件列表、Quick Look 预览与来源筛选](assets/readme-artifacts.webp)
 
-- **统一列表、两种来源。** 顶部支持按 **全部 / 生成 / 用户提供** 实时计数筛选。
+- **统一列表、两种来源。** 顶部支持按 **全部 / 生成 / 用户提供** 实时计数筛选；会话面板 Environment 区块的 **产物** 行也可打开同一视图。
 - **共享 Quick Look 预览。** 悬停产物行（或原生工作区文件树中的文件）即可在可调大小的预览卡中查看 Markdown、代码高亮、图片、音视频、PDF 与 HTML。
 - **常用文件操作。** 一键打开、下载、复制原文或剪贴板图片（安全上下文下），以及复制带鉴权的局域网链接。
 
@@ -83,7 +83,7 @@ dsh web
 | 功能 | 详细文档 |
 | --- | --- |
 | 动态工作区（活跃/非活跃分组、运行中与最近卡片、待交互旗标、置顶、原生行菜单） | [docs/dynamic-workspaces.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/dynamic-workspaces.md) |
-| 会话产物与共享 Quick Look 预览 | [docs/session-artifacts.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-artifacts.md) |
+| 会话产物、共享 Quick Look 与会话面板快捷入口 | [docs/session-artifacts.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-artifacts.md) · [docs/session-panel.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-panel.md) |
 | UI 元素标注与原生输入框引用标签 | [docs/ui-annotation.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/ui-annotation.md) |
 | 提示历史、草稿附件记忆与多图预览画廊 | [docs/prompt-history.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/prompt-history.md) · [docs/draft-attachments.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/draft-attachments.md) · [docs/usage.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/usage.md#composer-image-gallery) |
 | 中断会话恢复（Host 端 SSE 跨端同步） | [docs/interrupted-sessions.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/interrupted-sessions.md) |

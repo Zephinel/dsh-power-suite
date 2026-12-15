@@ -36,13 +36,13 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   the reported `current` is the package version (catches bundle-only root bugs);
 - the release-notes gate (`scripts/check-release-notes.mjs`).
 
-### Current gates (2026-12-14, Node 24.24.0)
+### Current gates (2026-12-15, Node 24.24.0)
 
 - `npm run build`: **`lib/index.js` 105.9 kB** (Host ESM bundle) and
-  **`lib/client.js` 943.3 kB** (ESM `src/client.js` + `src/browser/` bundled to a
+  **`lib/client.js` 955.6 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **437 tests, 437 passed, 0 failed**, **34 test files** (in a
+- `npm test`: **454 tests, 454 passed, 0 failed**, **37 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
   skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
@@ -63,17 +63,17 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 - `npm run check` reports an explicit-`any` budget: **0 sites** in `src/**/*.ts`;
   the gate strips comments/strings and fails on any `any` code token (aliases,
   unions and generics included) — a lexical tripwire at 0, not a proof.
-- `npm run check:docs-links`: **29 Markdown files** ok (local links/images
+- `npm run check:docs-links`: **30 Markdown files** ok (local links/images
   resolve, shipped relative links stay inside `package.json` `files`, zero
   personal `/Users/<name>/` paths in shipped docs, and no non-portable `> [!`
   alerts in `README.md`).
-- `npm run check`: passed (`100 TypeScript modules, 1 JavaScript module(s), 34 test files`);
+- `npm run check`: passed (`105 TypeScript modules, 1 JavaScript module(s), 37 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
   `current=0.2.2`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 437-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
+  the 454-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
   then `pack:check`.
-- `npm run pack:check`: **82 files**; inspect the file list rather than the byte totals
+- `npm run pack:check`: **83 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
 - Isolated served bundle (5128669): boot graph lists
   `plugins/??@zephinel/dsh-power-suite/client.js&rev=29bc3dccf100`; installed
@@ -3545,3 +3545,14 @@ through CDP in the suite.
 - **原料**：`workspaces.png` 1040×716、`row-menu.png` 1040×638、`card.png` 828×426、`card-hover.png` 688×914（沿用已验收版本）。
 - **门禁**：`npm run check` PASS（typecheck、预算、文档链接 28 篇、release-notes、ratchet、`npm pack` 79 entries、403 条单测）；`readme-annotation.webp` 保持提交版本。
 - **证据边界**：真实模型轮次不可复现；等待态为实拍；临时隔离实例与 `DSH_HOME` 在收尾时删除，未改版本号、未打 tag、未发布。
+
+## 2026-12-15 — 会话面板：待处理提醒与产物快捷入口
+
+- **背景**：计划里的 ①（`sessionPanelActivities`）原本是把本会话产物做成活动条目；与 owner 讨论后改为更轻的两项：在 DSH 原生会话面板的 Environment 区块加一个 **产物** 行，点击后在右侧栏 Files 页签打开既有产物视图；另加一个 **待你处理** 活动区，把 `pendingInteraction`（question / plan-review / approval / 其他域请求）显示为 `attention` 条目。
+- **实现**：`src/browser/artifacts/view-request.ts` 新增按 Session 的一次性打开请求；`src/browser/artifacts/model.ts` 增加幂等的 `open` 过渡；`panel.ts` 用原生行契约 `[data-session-panel-row]` 注册 Environment 行（id `power-suite.artifacts-entry`，order 50），点击后 `sidebarRight.openTab('files')` 并由 Files-header action 消费请求。`src/browser/session-panel/pending.ts` 把状态表投影成 `attention` 条目，`install.ts` 通过可选 `ctx.inject(['sessionPanelActivities', 'uiSession', 'uiSession.sessionStatus'])` 注册活动（order 150），不读取 Session 事件、不新增 Host 状态。
+- **复制**：新 `powerSuitePendingInput` 命名空间（Pending input / 待你处理、等待你的回答、计划等待你审阅、请求批准：{tool}、等待你的输入）纳入双语文案栅栏与键对齐测试。
+- **门禁**：`npm run check` PASS（**105 TypeScript modules、1 JavaScript module、37 test files**，Node **454/454**，browser typecheck 0，any 预算 0，docs links **30** 个 Markdown 文件，pack **83** 条目）；build `lib/client.js` **955.6 kB**；新增 `test/artifacts-entry.test.js`（5 条）、`test/artifacts-row-scope.test.js`（3 条）、`test/session-panel-pending.test.js`（8 条）与 `files-artifacts` 的 `open` 过渡 1 条，均先红后绿。
+- **实机验证**：用 e2e 的注入方式把当前工作树的 `src/client.js` 打进真实 DSH Web 0.3.0-rc.2 页面（不改 profile、不重启服务）：会话面板 Environment 出现 `Artifacts` 行（`aria-label` 与可见文字同为 `Artifacts`，说明文案放在 `title`），点击后右侧 Files 页签打开、产物 overlay 进入 `opening` 并开始加载；页面注入错误为 0。再在 Files 已挂载、右侧栏已打开的状态下点该行，产物 overlay 同样进入 `opening`/`open`；消费请求的 action 限定在 `openTab` 会落到的 docked pane（聚焦浮窗时回落到第一个 docked pane），避免多个 Files 实例时被其他 pane 截走。待处理活动在无 pending 请求时按设计不渲染，其投影由单测覆盖。
+- **证据边界**：未能在这台运行中的 GUI 里制造真实的 `ask_user_question` / approval 请求，因此 `pendingInput` 活动的实际面板渲染只做了单测 + 注入加载验证；真实 pending 的视觉与岛屿徽标未实测。未改版本号、未打 tag、未发布。
+
+- **P0/P1 复审修复**：三名只读 subagent 的运行时、UX/a11y/security、回归/测试 review 共发现两项 P1 并已修：① 嵌入式 ChatView（如 subagent side chat）里属于另一个 Session 的会话面板仍显示 Artifacts 行，点击会打开 on-screen Session 的 Files 页签；现在 `artifactsRowIsForSidebar(sessionId, sidebarRight.mounted)` 只在面板 Session 就是右栏所挂载的 on-screen Session 时渲染（订阅 mounted 快照；宿主无 mounted 快照时保留旧行为），并加了 helper 单测。② DSH 重新打开的已答 question/plan-review 只读 `review` 卡会经 `pendingInteraction` 发布，却不是等待中的请求；投影现在跳过带 `review` 的 pending，并加了 question/plan-review 两条回归测试。复审结果为无剩余 P0/P1。

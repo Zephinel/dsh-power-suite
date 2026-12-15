@@ -404,7 +404,8 @@ The client talks to the Host only over the authenticated routes above; it never
 imports Host code. Feature copy is registered through per-feature locale
 namespaces (`sessionArtifacts`, `workspacePresets`, `dynamicWorkspaces`,
 `composerImageGallery`, `powerSuitePromptHistoryPreview`, `powerSuiteInterrupted`,
-`powerSuiteSettings`, `powerSuiteAnnotation`, `powerSuiteUpdate`) so the en/zh
+`powerSuiteSettings`, `powerSuiteAnnotation`, `powerSuiteUpdate`,
+`powerSuitePendingInput`) so the en/zh
 dictionaries stay aligned. The client entry also injects the shell's `sessions`
 listing service for the prompt-history preview's parent-Session rows.
 
@@ -541,6 +542,34 @@ A parent counts as active while a direct child runs. A `MutationObserver` on the
 sidebar reconciles the foreign nodes after native re-renders; unload removes them
 and restores the inline styles. The native browser keeps owning every row, menu,
 search, drag, and dialog. See [dynamic-workspaces.md](dynamic-workspaces.md).
+
+### Session panel
+
+Two entries use DSH 0.3.0's native Session panel contract; the plugin adds no
+panel chrome of its own.
+
+- **Pending input.** `installPendingActivity` registers one
+  `sessionPanelActivities` section (order **150**, between change requests and
+  subagents). Its `observe(sessionId)` reads `uiSession.sessionStatus` and
+  subscribes to that table and to locale changes; while `pendingInteraction`
+  is set it reports a single `attention` item, with question text or the
+  approval reason as hover-card detail. The item has no stop or answer action:
+  the composer's question/approval card stays the answering surface. Both the
+  activity service and the status table are optional through `ctx.inject`, so a
+  composition without them simply shows no section.
+- **Artifacts shortcut.** The Environment row (slot
+  `conversation.session.panel.environment.row`, id
+  `power-suite.artifacts-entry`, order **50**) follows the panel's native row
+  contract. Clicking it queues a per-Session request in
+  `artifacts/view-request.ts` and calls `sidebarRight.openTab('files')`; the
+  Files-header action in the pane that call will land on (the active docked
+  pane, else the first docked pane when a float holds focus) consumes the
+  request and dispatches an idempotent `open` phase transition. The row also
+  renders only for the Session the root right Sidebar is mounted for: an
+  embedded ChatView bound to another Session hides it so the Sidebar can never
+  open the on-screen Session instead. That covers an
+  already-mounted Files tab and a closed right Sidebar, and the row never
+  fetches the list itself.
 
 ### Prompt history rail
 
@@ -859,6 +888,7 @@ re-open a card the user just dismissed.
 | Slot | Purpose |
 |---|---|
 | `sidebar.right.tab.files.actions` | Artifacts toggle button in the native Files pane header (opens the in-pane artifacts overlay) |
+| `conversation.session.panel.environment.row` | Artifacts shortcut row in the Session panel's Environment section (opens the Files-tab artifacts view) |
 | `contextMenu.icon` | Workspace menu icon |
 | `contextMenus.register` (`workspace`) | Default agent preset submenu |
 | `conversation.input.overlay` | Renderless prompt-history keyboard seat, draft-attachment memory seat, and the annotation mode's Session bridge seat (Session id, input actions, and the Session's cwd/workspace label mirrored from the slot's `useSessions` hook) |

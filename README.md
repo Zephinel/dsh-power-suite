@@ -46,7 +46,7 @@ The right Sidebar's **Files** pane header carries an **Artifacts** button openin
 
 ![Artifacts panel with generated and provided rows, a Quick Look preview and the source filter](assets/readme-artifacts.webp)
 
-- **One list, two sources.** Filter **All / Generated / Provided** with live counts.
+- **One list, two sources.** Filter **All / Generated / Provided** with live counts; the Session panel's Environment row **Artifacts** opens this same view.
 - **Shared Quick Look.** Hover a row (in Artifacts or the native Workspace tree) for a resizable preview of Markdown, highlighted code, images, audio/video, PDF and HTML.
 - **File actions.** Open, download, copy verbatim text or clipboard images (in a secure context), and copy the authenticated LAN link.
 
@@ -83,7 +83,7 @@ Read more: [UI element annotation](https://github.com/Zephinel/dsh-power-suite/b
 | Feature | Reference |
 | --- | --- |
 | Dynamic Workspaces (Active/Inactive buckets, Running & recent, flags, pins, native menu) | [docs/dynamic-workspaces.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/dynamic-workspaces.md) |
-| Session artifacts & shared Quick Look | [docs/session-artifacts.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-artifacts.md) |
+| Session artifacts, shared Quick Look & Session panel shortcut | [docs/session-artifacts.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-artifacts.md) · [docs/session-panel.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/session-panel.md) |
 | UI element annotation & native composer reference chips | [docs/ui-annotation.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/ui-annotation.md) |
 | Prompt history, draft attachments & composer image gallery | [docs/prompt-history.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/prompt-history.md) · [docs/draft-attachments.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/draft-attachments.md) · [docs/usage.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/usage.md#composer-image-gallery) |
 | Interrupted-session recovery (Host-owned SSE sync) | [docs/interrupted-sessions.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/interrupted-sessions.md) |

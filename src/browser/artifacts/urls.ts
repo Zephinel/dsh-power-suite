@@ -67,6 +67,13 @@ export interface SessionArtifactList {
 /** Right-Sidebar navigation slice the open action needs. */
 export interface ArtifactSidebarRight {
   openResource(address: string): void
+  /** Open a registered page type; absent on a host without the page-type face. */
+  openTab?(kind: string): void
+  /** Session on screen: the Session the root right Sidebar serves. */
+  mounted?: {
+    getSnapshot(): unknown
+    subscribe?(listener: () => void): () => void
+  }
 }
 
 /** The document slice the URL builder reads. */

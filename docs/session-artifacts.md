@@ -47,6 +47,18 @@ shows `aria-pressed="true"` while the list is shown.
   no page type any more and is dropped by the shell's tab state on the next
   layout restore; the Files-header button replaces it.
 
+### Session panel row
+
+The native Session panel's Environment section also carries an **Artifacts**
+row (`data-ps-artifacts-entry`). It is the same view reached from a second
+place: clicking it opens the right Sidebar's Files tab and starts the artifacts
+transition, or, when the Files tab is already mounted, switches that tab from
+Files to Artifacts. If the right Sidebar is closed it opens first. The row is
+shown only for the Session the root right Sidebar is mounted for; an embedded
+ChatView bound to another Session (such as a subagent side chat) hides it. The row is a
+shortcut only — it does not preload the list or show a count; the unchanged
+loading, empty, error, **Back** and **Esc** behavior lives in the Files tab.
+
 ## What it shows
 
 The list merges two sources, newest event first.

@@ -46,6 +46,15 @@ test('toggling mid-transition flips the direction instead of stacking', () => {
   assert.deepEqual(filesArtifactsReduce({ phase: 'closing' }, { type: 'toggle' }), { phase: 'opening' })
 })
 
+test('an open request opens Files or a closing view and leaves an open one alone', () => {
+  assert.deepEqual(filesArtifactsReduce({ phase: 'files' }, { type: 'open' }), { phase: 'opening' })
+  assert.deepEqual(filesArtifactsReduce({ phase: 'closing' }, { type: 'open' }), { phase: 'opening' })
+  const opening = { phase: 'opening' }
+  const open = { phase: 'open' }
+  assert.equal(filesArtifactsReduce(opening, { type: 'open' }), opening)
+  assert.equal(filesArtifactsReduce(open, { type: 'open' }), open)
+})
+
 test('late settlement timers are ignored outside their phase and keep object identity', () => {
   const open = { phase: 'open' }
   assert.equal(filesArtifactsReduce(open, { type: 'opened' }), open)

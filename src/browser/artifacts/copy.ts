@@ -14,6 +14,7 @@ export const ARTIFACTS_NS = 'sessionArtifacts'
 /** English copy for the artifacts list and Files-header action. */
 export const ARTIFACTS_EN: Record<string, string> = {
   'panel.title': 'Artifacts',
+  'entry.open': 'Open the artifact list in the right sidebar',
   'action.back': 'Back to files',
   'list.count': '{count} artifacts',
   'list.countOne': '1 artifact',
@@ -51,6 +52,7 @@ export const ARTIFACTS_EN: Record<string, string> = {
 /** Chinese copy for the artifacts list and Files-header action. */
 export const ARTIFACTS_ZH: Record<string, string> = {
   'panel.title': '产物',
+  'entry.open': '在右侧栏打开产物列表',
   'action.back': '返回文件',
   'list.count': '{count} 个产物',
   'list.countOne': '1 个产物',

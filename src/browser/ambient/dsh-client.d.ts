@@ -27,6 +27,12 @@ interface DshLocaleService {
   bind(namespace: string): DshTranslate
   register(namespace: string, dictionaries: { en: Record<string, string>, zh: Record<string, string> }): () => void
   getLocale(): unknown
+  /** Current locale snapshot (revision changes when the language or a dictionary changes). */
+  getSnapshot(): unknown
+  /** Notified on a language switch or dictionary registration. */
+  subscribe(listener: () => void): () => void
+  /** Resolve a Host-supplied localized text dictionary in the active language. */
+  resolveText(text: unknown): string
 }
 
 /** One slot registration descriptor. */

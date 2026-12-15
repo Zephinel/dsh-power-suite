@@ -34,8 +34,9 @@ export function filesArtifactsInitialState(): FilesArtifactsState {
  * Pure phase transition for the Files-header Artifacts toggle.
  *
  * Phases: files → opening → open → closing → files. `toggle` flips the
- * direction (also mid-transition), `opened`/`closed` come from the animation
- * timer, and any Session change resets to Files.
+ * direction (also mid-transition), `open` starts the enter transition from
+ * Files or a closing view (an already open view stays open), `opened`/`closed`
+ * come from the animation timer, and any Session change resets to Files.
  * @param state - current state.
  * @param action - transition.
  * @returns next state; the same object when unchanged.
@@ -52,6 +53,10 @@ export function filesArtifactsReduce(state: unknown, action: unknown): FilesArti
     if (phase === 'opening') return { phase: 'closing' }
     if (phase === 'closing') return { phase: 'opening' }
     return { phase: 'closing' }
+  }
+  if (type === 'open') {
+    if (phase === 'files' || phase === 'closing') return { phase: 'opening' }
+    return state as FilesArtifactsState
   }
   if (type === 'opened') return phase === 'opening' ? { phase: 'open' } : state as FilesArtifactsState
   if (type === 'closed') return phase === 'closing' ? { phase: 'files' } : state as FilesArtifactsState

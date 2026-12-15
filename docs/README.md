@@ -20,6 +20,8 @@ pages go deeper. They ship with the npm package.
   the flicker-free rainbow repaint.
 - [Session artifacts](session-artifacts.md) — the Files-pane Artifacts list,
   Quick Look, actions and filters.
+- [Session panel](session-panel.md) — the Environment Artifacts shortcut and the
+  pending-input attention section.
 - [Prompt history](prompt-history.md) — modifier + arrows recall, the history
   rail, preview, search and copy.
 - [Draft attachments](draft-attachments.md) — attachment memory across Session

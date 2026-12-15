@@ -12,6 +12,7 @@ import {
 } from './browser/artifacts/urls.ts'
 import { ARTIFACTS_NS } from './browser/artifacts/copy.ts'
 import { createArtifactsComponents } from './browser/artifacts/panel.ts'
+import { installPendingActivity } from './browser/session-panel/install.ts'
 import { createPromptHistorySeat } from './browser/prompt-history/seat.ts'
 import { createSettingsPage } from './browser/settings/page.ts'
 import { createSettingsStore } from './browser/settings/store.ts'
@@ -453,6 +454,7 @@ window.__ModuleLoader__.load({
         }
       }
       artifactsFeature.installArtifacts(/** @type {DshModuleContext<import('./browser/artifacts/panel.ts').ArtifactsContext>} */ (ctx))
+      installPendingActivity(/** @type {import('./browser/session-panel/install.ts').PendingInputContext} */ (ctx))
       workspacePresets.installWorkspacePresetMenu(/** @type {import('./browser/workspace-presets/install.ts').WorkspacePresetsContext} */ (ctx), appUrl)
       workspacePresets.installWorkspacePresetRouting(/** @type {import('./browser/workspace-presets/install.ts').WorkspacePresetsContext} */ (ctx), appUrl)
       promptHistory.installPromptHistory(/** @type {DshModuleContext<import('./browser/prompt-history/seat.ts').PromptHistorySeatContext>} */ (ctx))

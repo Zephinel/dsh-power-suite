@@ -21,6 +21,7 @@ import { ARTIFACTS_EN, ARTIFACTS_ZH } from '../src/browser/artifacts/copy.ts'
 import { PSG_EN, PSG_ZH } from '../src/browser/composer-gallery/copy.ts'
 import { DW_EN, DW_ZH } from '../src/browser/dynamic-workspaces/stats.ts'
 import { INTERRUPTED_EN, INTERRUPTED_ZH } from '../src/browser/interrupted-sessions/copy.ts'
+import { PENDING_EN, PENDING_ZH } from '../src/browser/session-panel/copy.ts'
 import { PROMPT_HISTORY_PREVIEW_EN, PROMPT_HISTORY_PREVIEW_ZH } from '../src/browser/prompt-history/preview.ts'
 import { SETTINGS_EN, SETTINGS_ZH } from '../src/browser/settings/copy.ts'
 import { ANNOTATION_EN, ANNOTATION_ZH } from '../src/browser/ui-annotation/copy.ts'
@@ -34,13 +35,14 @@ import {
 import { UPDATE_EN, UPDATE_ZH } from '../src/browser/update-check/install.ts'
 import { PRESET_EN, PRESET_ZH } from '../src/browser/workspace-presets/copy.ts'
 
-/** All 9 bilingual browser copy namespaces. */
+/** All 10 bilingual browser copy namespaces. */
 const DICTIONARIES = [
   ['sessionArtifacts', ARTIFACTS_EN, ARTIFACTS_ZH],
   ['composerImageGallery', PSG_EN, PSG_ZH],
   ['dynamicWorkspaces', DW_EN, DW_ZH],
   ['powerSuiteInterrupted', INTERRUPTED_EN, INTERRUPTED_ZH],
   ['powerSuitePromptHistoryPreview', PROMPT_HISTORY_PREVIEW_EN, PROMPT_HISTORY_PREVIEW_ZH],
+  ['powerSuitePendingInput', PENDING_EN, PENDING_ZH],
   ['powerSuiteSettings', SETTINGS_EN, SETTINGS_ZH],
   ['uiAnnotation', ANNOTATION_EN, ANNOTATION_ZH],
   ['powerSuiteUpdate', UPDATE_EN, UPDATE_ZH],
