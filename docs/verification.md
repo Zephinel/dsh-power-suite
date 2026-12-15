@@ -38,11 +38,11 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 
 ### Current gates (2026-12-15, Node 24.24.0)
 
-- `npm run build`: **`lib/index.js` 834.0 kB** (Host ESM bundle, including the bundled zod) and
+- `npm run build`: **`lib/index.js` 834.8 kB** (Host ESM bundle, including the bundled zod) and
   **`lib/client.js` 953.9 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **442 tests, 442 passed, 0 failed**, **37 test files** (in a
+- `npm test`: **445 tests, 445 passed, 0 failed**, **37 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
   skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
@@ -71,7 +71,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
   `current=0.2.2`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 442-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
+  the 445-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
   then `pack:check`.
 - `npm run pack:check`: **83 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
@@ -3561,6 +3561,7 @@ through CDP in the suite.
 
 - **决策（owner 选）**：只迁 last-activity。read-acks 与 pins 是用户动作、不是日志派生，继续保留在 Host 文档和路由。fork 语义：继承前缀不计，`init` 取 `header.createdAt`；旧 `session-activity.json` 不再读取但保留文件作回滚。
 - **实现**：`src/features/session-activity/host.ts` 改成 `sessionActivityProjection`（key `powerSuiteActivity`，stateVersion 1，Zod state/view schema；`wire.summary` 默认 true）。state 形状 `{ lastActivityAt, inheritedEventCount }`；`apply` 对显式 allowlist 的 `event.time` 取 max，`event.seq < inheritedEventCount` 忽略。`installSessionActivity` 之后启动后台一次性 backfill：对 30 天 retention horizon 内、或 pinned 的、无 `powerSuiteActivity` cache row（或 row 的 ver 不等于 stateVersion）的 cold Session 用 `ctx.sessionData.open(read)` 折叠，并通过 `ctx.sessionProjectionCache.write` 写入该 session 的 checkpoint 行（pass a read data view as readonlyView，不进入/不 announce Session）。删除旧 ledger/store、`session-activity` 路由（ROUTES 16 → 15 条）、`session/event` listener、baseline seed 与 30 秒活动轮询；`src/index.ts` 的 `apply` 改 async 并 inject `sessionProjections`，built-entry smoke 改为 await `apply`。客户端新增 `dwActivityFromProjections`，从 `sessions.projectionsBySession[id].values.powerSuiteActivity` 读取活动时间，替换原 fetch/merge state。
-- **测试**：`test/session-activity.test.js` 重写为投影语义（init、allowlist、max、状态引用、inherited 前缀、install），`test/dynamic-workspaces-panel.test.js` 加 projection 提取测试、`test/session-activity.test.js` 加 backfill 三例（recent/missing-row/old/live 过滤、缺服务/列失败容忍）；protocol-contract 删除 session-activity 路由。
-- **门禁**：`npm run check` PASS；Node **442/442**、37 test files、**104 TypeScript modules**、1 JavaScript module、docs links **30** 个 Markdown 文件、pack **83** 条目；build host **834.0 kB**（含 bundled zod）、client **953.9 kB**；`npm test`、`npm run check:docs-links` 与 `node scripts/check-docs-audit.mjs --scan`（6 host-version claims match `0.3.0-rc.2`）通过。
+- **测试**：`test/session-activity.test.js` 重写为投影语义（init、allowlist、max、状态引用、inherited 前缀、install），`test/dynamic-workspaces-panel.test.js` 加 projection 提取测试、`test/session-activity.test.js` 加 backfill 过滤/version/pinned、payload 透传、取消与注册失败处理测试（12 条）；protocol-contract 删除 session-activity 路由。
+- **提交后复审加固**：注册失败改为 logger.warn 并返回，不再让后续 `installUpdateCheck` 丢失；backfill 用 `ctx.effect` 的 disposed flag，在循环与 await open 后检查；`apply` 恢复 `isSyntheticSeedEvent` 判断与原 ledger 语义对齐。
+- **门禁**：`npm run check` PASS；Node **445/445**、37 test files、**104 TypeScript modules**、1 JavaScript module、docs links **30** 个 Markdown 文件、pack **83** 条目；build host **834.8 kB**（含 bundled zod）、client **953.9 kB**；`npm test`、`npm run check:docs-links` 与 `node scripts/check-docs-audit.mjs --scan`（6 host-version claims match `0.3.0-rc.2`）通过。
 - **证据边界**：未在运行中的 Web 实例里重验新 projection 通过 Session summary 推送到客户端或 backfill 的 cache 写入（Host 需 reload）；由投影/backfill 单测、typecheck、构建、`check:release` 的隔离 web 启动检查与 `npm run check` 覆盖。旧 JSON 保留未删，read-acks/pins 未动。

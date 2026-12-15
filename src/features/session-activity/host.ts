@@ -166,7 +166,7 @@ export const sessionActivityProjection = {
   apply: (state: SessionActivityState, event: SessionEventLike): SessionActivityState => {
     const seq = typeof event.seq === 'number' ? event.seq : 0
     if (seq < state.inheritedEventCount) return state
-    if (!isActivityBearingEvent(event.type)) return state
+    if (isSyntheticSeedEvent(event.type) || !isActivityBearingEvent(event.type)) return state
     if (!isActivityTime(event.time) || event.time <= state.lastActivityAt) return state
     return { lastActivityAt: event.time, inheritedEventCount: state.inheritedEventCount }
   },
@@ -219,9 +219,15 @@ interface ActivitySessionRecord {
  * @param ctx - Host context.
  * @param now - clock for the recency filter (tests).
  * @param pinnedOverride - pinned Session ids (tests); read from the Host pin document otherwise.
+ * @param isCancelled - stop when the owning plugin fiber is disposed (install passes its flag).
  * @returns how many cache records were written.
  */
-export async function backfillActivityProjection(ctx: HostContext, now = Date.now(), pinnedOverride?: ReadonlySet<string>): Promise<number> {
+export async function backfillActivityProjection(
+  ctx: HostContext,
+  now = Date.now(),
+  pinnedOverride?: ReadonlySet<string>,
+  isCancelled?: () => boolean
+): Promise<number> {
   if (typeof ctx.get !== 'function' || ctx.sessionQuery === undefined || typeof ctx.sessionQuery.listSessions !== 'function') return 0
   const cache = ctx.get('sessionProjectionCache') as ActivityProjectionCache | undefined
   const dataService = ctx.get('sessionData') as ActivitySessionDataService | undefined
@@ -246,6 +252,7 @@ export async function backfillActivityProjection(ctx: HostContext, now = Date.no
   const liveStore = ctx.get('sessions') as { get?(id: string): unknown } | undefined
   let written = 0
   for (const raw of records as readonly ActivitySessionRecord[]) {
+    if (isCancelled?.() === true) break
     if (raw === null || typeof raw !== 'object' || raw.header === null || typeof raw.header !== 'object') continue
     const header = raw.header as { id?: unknown; createdAt?: unknown } & Record<string, unknown>
     const id = typeof header.id === 'string' ? header.id : ''
@@ -270,6 +277,7 @@ export async function backfillActivityProjection(ctx: HostContext, now = Date.no
     if (typeof liveStore?.get === 'function' && liveStore.get(id) !== undefined) continue
     try {
       const data = await dataService.open(id, { mode: 'read' })
+      if (isCancelled?.() === true) break
       if (typeof liveStore?.get === 'function' && liveStore.get(id) !== undefined) continue
       // The cache's write only reads readonlyView().getStates(); a read data
       // view answers that for this one-shot checkpoint, without entering the
@@ -304,8 +312,23 @@ export interface SessionProjectionsService {
 export async function installSessionActivity(ctx: HostContext): Promise<void> {
   const projections = ctx.sessionProjections as SessionProjectionsService | undefined
   if (projections === undefined || typeof projections.register !== 'function') return
-  await projections.register(sessionActivityProjection)
+  try {
+    await projections.register(sessionActivityProjection)
+  } catch (error) {
+    // Registration is one feature; a rejected unit must not sink the other
+    // Host routes installed by apply().
+    const logger = (ctx as { logger?: { warn?: (message: string) => void } }).logger
+    logger?.warn?.(`power-suite: session activity projection registration failed: ${error instanceof Error ? error.message : String(error)}`)
+    return
+  }
+  // The backfill runs after activation without blocking it, but stays bound to
+  // this plugin fiber: disposal flips the flag and the pass leaves at its next
+  // checkpoint.
+  let disposed = false
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => { disposed = true }, 'power-suite: session-activity backfill')
+  }
   // Cold Session-list rows read summary values from cached checkpoint rows only,
   // so fill the missing rows in the background (never block plugin activation).
-  void backfillActivityProjection(ctx).catch(() => undefined)
+  void backfillActivityProjection(ctx, Date.now(), undefined, () => disposed).catch(() => undefined)
 }
