@@ -149,7 +149,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
 
     const modifierOptions = PROMPT_HISTORY_MODIFIERS.map((mode) => React.createElement('label', {
       key: mode,
-      className: 'dps-choice-option psf-rainbow-focus',
+      className: 'dps-choice-option',
       'data-selected': mode === current ? 'true' : undefined
     },
     React.createElement('input', {
@@ -165,7 +165,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
 
     const recentOptions = RECENT_SESSION_MINUTES.map((minutes) => React.createElement('label', {
       key: minutes,
-      className: 'dps-choice-option psf-rainbow-focus',
+      className: 'dps-choice-option',
       'data-selected': minutes === currentRecent ? 'true' : undefined
     },
     React.createElement('input', {
@@ -181,7 +181,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
 
     const activeOptions = ACTIVE_PROJECT_DAYS.map((days) => React.createElement('label', {
       key: days,
-      className: 'dps-choice-option psf-rainbow-focus',
+      className: 'dps-choice-option',
       'data-selected': days === currentActive ? 'true' : undefined
     },
     React.createElement('input', {

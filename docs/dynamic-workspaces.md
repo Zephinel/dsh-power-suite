@@ -1003,9 +1003,10 @@ Plugin surfaces follow the shell's own recipes instead of bespoke chrome:
   properties (`--psf-ring-sat`, `--psf-ring-glow`, `--psf-ring-glow-alpha`,
   `--psf-ring-opacity`, `--psf-ring-thickness`); the shared defaults keep the
   original stronger look (saturate .92, 5 px glow at .38 alpha, opacity 1,
-  2 px track), so the **settings choice pills** (`.dps-choice-option` — whose
-  old solid outline rule is removed) and any annotation surface using the class
-  are unchanged. The **prompt-history search card** carries the ring instead of
+  2 px track); annotation surfaces using the class keep the stronger default,
+  while the **settings choice pills** (`.dps-choice-option`) deliberately no
+  longer opt into the ring and use the shell's focus-visible outline instead
+  (the Intelligent UI segmented recipe). The **prompt-history search card** carries the ring instead of
   its inner input: the card element itself gets `.psf-rainbow-focus`, so when the
   input inside it has focus the ring wraps the **whole floating card**
   (`focus-within` → card `::after`). It uses the deliberately calmer variant:
@@ -1384,9 +1385,10 @@ Manual checks on a running DSH UI:
     leading-glyph column, **View all** and the header chevron stay 30 px tall
     with the shell corner radius, the count badge ends above the rows' time
     column, and the chevron folds the card from the right edge.
-12. Focus the prompt-history search field and the settings choice pills: the
-    solid focus border is gone and the rainbow track glow rings the control;
-    with reduced motion it is a static rainbow ring.
+12. Focus the prompt-history search field: the solid focus border is gone and
+    the rainbow track glow rings the card; with reduced motion it is a static
+    rainbow ring. Focus a settings choice pill instead: it uses the shell's
+    normal focus-visible outline (no rainbow), matching Intelligent UI.
 13. While UI annotation mode is active, hover a card row and move the pointer
     onto the hover card: it stays open, is pointer-interactive and marked
     `data-psd-pinned="true"`, and the annotation hover outline can select it.

@@ -4055,11 +4055,11 @@ async function runFocusChecks({ page, results, state }) {
     return `calm conic ring on the card (opacity ${ring.afterOpacity}, ${ring.afterPadding} track, radius ${ring.afterBorderRadius}), input ringless, Esc closes`
   })
 
-  await results.check('b3-2', 'settings choice pills replaced their solid focus outline with the same ring', async () => {
+  await results.check('b3-2', 'other plugin inputs keep the ring while settings choice pills use the shell outline', async () => {
     const promptRaised = await page.eval(() => document.querySelector('[data-psp-search-toggle]') !== null || document.querySelector('.psp-search-card') !== null)
     if (!promptRaised) throw new CheckSkip('the prompt-history surface is not mounted in this live environment (0 prompt ticks); its scoped focus-ring CSS is absent')
     const rules = await page.evaluate(`(() => {
-      const result = { ringRule: false, fieldWired: false, solidChoiceOutline: false, calmScoped: false, sharedDefault: false }
+      const result = { ringRule: false, fieldWired: false, choiceOutline: false, calmScoped: false, sharedDefault: false }
       for (const sheet of document.styleSheets) {
         let rules2
         try { rules2 = sheet.cssRules } catch { continue }
@@ -4069,7 +4069,7 @@ async function runFocusChecks({ page, results, state }) {
           if (text.includes('.psf-rainbow-focus') && text.includes('conic-gradient')) result.ringRule = true
           if (text.includes('.psp-search-card.psf-rainbow-focus')) result.calmScoped = true
           if (text.includes('.psf-rainbow-focus.psp-search-field')) result.fieldWired = true
-          if (text.includes('dps-choice-option') && text.includes('focus-visible') && text.includes('outline')) result.solidChoiceOutline = true
+          if (text.includes('dps-choice-option') && text.includes('focus-visible') && text.includes('outline')) result.choiceOutline = true
           if (text.includes('.psf-rainbow-focus.psp-search-field') && /--psf-ring-opacity\\s*:\\s*[.0-9]*58/.test(text)) result.calmScoped = true
           if (/\.psf-rainbow-focus\\s*\\{/.test(text) && /--psf-ring-opacity\\s*:\\s*1\\b/.test(text)) result.sharedDefault = true
         }
@@ -4078,14 +4078,15 @@ async function runFocusChecks({ page, results, state }) {
     })()`)
     assert(rules.ringRule, 'shared rainbow-focus stylesheet is missing')
     assert(!rules.fieldWired, 'the inner search field must not carry the shared rainbow ring anymore')
-    assert(!rules.solidChoiceOutline, 'a solid focus outline rule still targets the settings choice pills')
+    assert(rules.choiceOutline, 'the settings choice pills should use the shell focus outline')
     assert(rules.calmScoped, 'the calmer ring variant is not scoped to the prompt-history search card')
     assert(rules.sharedDefault, 'the shared rainbow ring lost its strong default for the other plugin inputs')
-    const rapid = await page.evaluate(`(() => {
+    const choicePills = await page.evaluate(`(() => {
       const labels = [...document.querySelectorAll('.dps-choice-option')]
-      return labels.length
+      return { count: labels.length, rainbow: labels.filter((label) => label.classList.contains('psf-rainbow-focus')).length }
     })()`)
-    return `shared ring present, solid choice outline removed (${rapid} choice pills in the DOM if the settings page is mounted)`
+    assertEqual(choicePills.rainbow, 0, 'the settings choice pills must not carry the shared rainbow ring class')
+    return `shared ring present for other plugin inputs; ${choicePills.count} settings choice pill(s) use the shell outline and none carry the rainbow class`
   })
 
   await results.check('b3-3', 'prompt-history rail lists the oldest tick first with the newest visible at its foot', async () => {
