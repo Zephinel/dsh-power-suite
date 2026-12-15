@@ -76,14 +76,16 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
   function PowerSuiteSettingsPage(props: SettingsPageProps): ReactElement {
     const t: SettingsTranslate = props.t ?? ((key: string) => key)
     const snapshot = React.useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot)
-    const [saving, setSaving] = React.useState(false)
     const [failed, setFailed] = React.useState(false)
+    const [optimistic, setOptimistic] = React.useState<SettingsPatch | null>(null)
+    const savingRef = React.useRef(false)
     const ready = snapshot.status === 'ready'
-    const locked = !ready || saving
-    const current = snapshot.value.promptHistoryModifier
+    const locked = !ready
+    const currentSettings = optimistic === null ? snapshot.value : { ...snapshot.value, ...optimistic }
+    const current = currentSettings.promptHistoryModifier
     const currentText = store.shortcutText(t, current)
-    const currentRecent = snapshot.value.recentSessionMinutes
-    const currentActive = snapshot.value.activeProjectDays
+    const currentRecent = currentSettings.recentSessionMinutes
+    const currentActive = currentSettings.activeProjectDays
     const pageRef: MutableRefObject<HTMLElement | null> = React.useRef<HTMLElement | null>(null)
 
     // The bundle page draws the package README above this configuration
@@ -114,12 +116,25 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
      * @returns void
      */
     function choosePatch(patch: SettingsPatch, field: SettingsField): void {
-      if (locked || patch[field] === snapshot.value[field]) return
-      setSaving(true)
+      if (locked || savingRef.current || patch[field] === currentSettings[field]) return
+      savingRef.current = true
+      // Paint the click's value immediately: a Host round-trip can take around a
+      // second, and waiting for it made a first click look ignored. The radio is
+      // not disabled while saving (that used to steal focus and reset the native
+      // check), so the ring and selected pill stay put until the accepted value
+      // replaces this optimistic patch.
+      setOptimistic(patch)
       setFailed(false)
-      store.save(patch).then((accepted) => {
-        setSaving(false)
+      pageRef.current?.setAttribute('aria-busy', 'true')
+      void store.save(patch).then((accepted) => {
+        setOptimistic(null)
         if (!accepted) setFailed(true)
+      }).catch(() => {
+        setOptimistic(null)
+        setFailed(true)
+      }).finally(() => {
+        savingRef.current = false
+        pageRef.current?.removeAttribute('aria-busy')
       })
     }
 
@@ -143,6 +158,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
       value: mode,
       checked: mode === current,
       disabled: locked,
+      onClick: (event: { preventDefault(): void }) => { if (savingRef.current) event.preventDefault() },
       onChange: () => choosePatch({ promptHistoryModifier: mode }, 'promptHistoryModifier')
     }),
     React.createElement('span', { className: 'dps-choice-text' }, t(`modifier.${mode}`))))
@@ -158,6 +174,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
       value: String(minutes),
       checked: minutes === currentRecent,
       disabled: locked,
+      onClick: (event: { preventDefault(): void }) => { if (savingRef.current) event.preventDefault() },
       onChange: () => choosePatch({ recentSessionMinutes: minutes }, 'recentSessionMinutes')
     }),
     React.createElement('span', { className: 'dps-choice-text' }, t(`recent.${minutes}`))))
@@ -173,6 +190,7 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
       value: String(days),
       checked: days === currentActive,
       disabled: locked,
+      onClick: (event: { preventDefault(): void }) => { if (savingRef.current) event.preventDefault() },
       onChange: () => choosePatch({ activeProjectDays: days }, 'activeProjectDays')
     }),
     React.createElement('span', { className: 'dps-choice-text' }, t(`active.${days}`))))

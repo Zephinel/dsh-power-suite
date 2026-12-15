@@ -7,7 +7,15 @@
  * @module
  */
 
-/** Settings-section stylesheet. */
+/**
+ * Settings-section stylesheet.
+ *
+ * The choice pills follow the same segmented-control recipe as the Intelligent
+ * UI extension's settings rows: a translucent six-percent label track, an
+ * 8 px pill that turns into the layer-1 canvas when selected, and a one-pixel
+ * shadow instead of the old layer-4 fill. The rainbow focus ring stays a
+ * power-suite convention for plugin inputs.
+ */
 export const SETTINGS_CSS = `
 .dps-settings{display:flex;flex-direction:column;gap:14px;max-width:620px;color:var(--dsw-alias-label-primary)}
 .dps-settings-head{display:flex;flex-direction:column;gap:3px}
@@ -19,11 +27,12 @@ export const SETTINGS_CSS = `
 .dps-settings-label{font-size:13px;font-weight:500;line-height:20px}
 .dps-settings-note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .dps-settings-note[data-error=true]{color:var(--dsw-alias-state-error-primary)}
-.dps-choice{display:inline-flex;align-items:center;gap:2px;flex:none;margin:0;padding:2px;border:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+.dps-choice{display:inline-flex;align-items:center;gap:2px;flex:none;max-width:100%;margin:0;padding:2px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent)}
 .dps-choice-option{position:relative;display:inline-flex;align-items:center;border-radius:8px;cursor:pointer}
 .dps-choice-option input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.dps-choice-text{white-space:nowrap;padding:4px 10px;border-radius:8px;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dps-choice-option[data-selected=true] .dps-choice-text{background:var(--dsw-alias-bg-layer-4,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}
+.dps-choice-text{min-width:38px;white-space:nowrap;padding:4px 10px;border-radius:8px;font-size:12px;line-height:18px;text-align:center;color:var(--dsw-alias-label-secondary)}
+.dps-choice-option:hover:not([data-selected=true]) .dps-choice-text{background:var(--dsw-alias-interactive-bg-hover)}
+.dps-choice-option[data-selected=true] .dps-choice-text{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgb(0 0 0 / 8%)}
 .dps-choice-option input:disabled+.dps-choice-text{opacity:.5;cursor:default}
 .dps-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 `

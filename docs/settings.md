@@ -13,6 +13,21 @@ shows only the actual controls (the document returns when the section is
 unmounted). The repository ships a root `README.md` for the project itself;
 suite reference documentation lives in `docs/`.
 
+## Controls
+
+The three choice rows use the same segmented-control recipe as the Intelligent
+UI extension's settings rows: a 6 % label-primary track, an 8 px pill with a
+12 px/18 px label, and a layer-1 canvas with a hairline shadow on the selected
+segment. Power Suite keeps its own rainbow focus ring on these inputs.
+
+A click paints the new segment immediately instead of waiting for the Host
+round-trip, and the controls stay enabled while the write is in flight. The
+clicked segment keeps focus and the rainbow ring; the Host response replaces
+the optimistic value, while a failed write rolls it back and shows the page's
+error note. This removes the old first-click flash where the fieldset disabled
+itself, dropped focus, and only showed the new selection after the write
+finished.
+
 ## Prompt history
 
 | Setting | Values | Default |
