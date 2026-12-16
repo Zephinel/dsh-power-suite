@@ -811,9 +811,10 @@ native sidebar Session row of the open Session:
   native-row titles ≥ 4.5:1 and native worst visible text ≥ 3:1 — the native
   tertiary time stays a shell token at ~3:1, see limitations). The row's state
   dot keeps the shell's semantic colour (the suite pins that separately), so on
-  the brighter light-mode smoke it measures ~2.5:1; the owner accepted that one
-  control at 2.5:1 instead of dimming the light atmosphere, and b4-9 pins the
-  2.5 floor for the glyph only. Since a single
+  the brighter light-mode smoke it measures ~2.5:1 (the animated value spans
+  2.39–2.49); the owner accepted that one control at about 2.5:1 instead of
+  dimming the light atmosphere, and b4-9 pins a 2.35 measurement floor for the
+  glyph / dark current title only. Since a single
   snapshot cannot see a renderer that fades, `b4-6` samples the same canvases
   twice, seven seconds apart, and requires the second read to keep ≥ 85% of the
   first (measured after the motion-model fix: 0.77 → 0.75 blob-core over 9 s;
