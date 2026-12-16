@@ -3564,7 +3564,8 @@ through CDP in the suite.
 - **测试**：`test/session-activity.test.js` 重写为投影语义（init、allowlist、max、状态引用、inherited 前缀、install），`test/dynamic-workspaces-panel.test.js` 加 projection 提取测试、`test/session-activity.test.js` 加 backfill 过滤/version/pinned、payload 透传、取消与注册失败处理测试（12 条）；protocol-contract 删除 session-activity 路由。
 - **提交后复审加固**：注册失败改为 logger.warn 并返回，不再让后续 `installUpdateCheck` 丢失；backfill 用 `ctx.effect` 的 disposed flag，在循环与 await open 后检查；`apply` 恢复 `isSyntheticSeedEvent` 判断与原 ledger 语义对齐。
 - **门禁**：`npm run check` PASS；Node **445/445**、37 test files、**104 TypeScript modules**、1 JavaScript module、docs links **30** 个 Markdown 文件、pack **83** 条目；build host **834.8 kB**（含 bundled zod）、client **955.4 kB**；`npm test`、`npm run check:docs-links` 与 `node scripts/check-docs-audit.mjs --scan`（6 host-version claims match `0.3.0-rc.2`）通过。
-- **证据边界**：未在运行中的 Web 实例里重验新 projection 通过 Session summary 推送到客户端或 backfill 的 cache 写入（Host 需 reload）；由投影/backfill 单测、typecheck、构建、`check:release` 的隔离 web 启动检查与 `npm run check` 覆盖。旧 JSON 保留未删，read-acks/pins 未动。
+- **运行中的 GUI 实测（2026-12-15 19:07 EST；Host 在 10:53 EST 重启，晚于 `ceb3f6a`）**：从 `.psd-panel` 的 React fiber 链读取 `sessions.list.getSnapshot()`：944 个 Session 中 **281 个**的 `projectionsBySession[id].values.powerSuiteActivity` 是数字；按摘要 `updatedAt` 计 30 天内的 **271 个全部有值（缺 0）**，另有 10 个更老的 Session 也有值（包含 backfill 的 pinned 例外路径）。样例「DSH 0.3.0 插件兼容性适配」的 activity=1797379610943，summary.updatedAt=1797354941314（并集晚 24,669,629 ms），说明客户端拿到的确实是活动时间而非 prompt 时间。`session-activity.json` 的 mtime 是 **10:48 EST**，早于 10:53 的 Host 重启，之后没有新的写入。这验证了 projection 注册、Session summary 推送、客户端 snapshot 接收，以及 cold Session 的 cache backfill 行。
+- **证据边界**：live 检查读取的是客户端 `sessions.list` snapshot 与文件 mtime，没有逐行比对 `Running & recent` 的 DOM 排序；fork 前缀、状态引用与 version/backfill 过滤仍由单测覆盖。旧 JSON 保留未删，read-acks/pins 未动。
 
 ## 2026-12-15 — Settings segmented controls reuse Intelligent UI, first click fixed
 
