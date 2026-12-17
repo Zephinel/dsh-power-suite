@@ -41,7 +41,7 @@ src/index.ts            Host entry (Node)
 src/client.js           Browser entry (DSH module loader)
 ├─ Artifacts panel (Files-pane in-place overlay: generated + provided rows, thumbnails, source filter)
 ├─ Workspace preset context-menu submenu
-├─ Composer prompt-history keys + right-edge history rail
+├─ Composer prompt-history keys + turn-rail history rail
 ├─ Draft attachment memory seat (invisible)
 ├─ Composer image gallery (continuous N/M viewer for ≥2 pasted composer screenshots)
 ├─ Dynamic Workspaces buckets + running & recent card (pin, row menu via the native shared popup, pending-interaction flags)
@@ -529,24 +529,27 @@ A `conversation.input.dock` registration supplies the Session-scoped hooks
 (`sessionId`, `useInput`, `inputActions`, `t`), but the component renders nothing
 in the composer flow. The rail is portaled **inside the native Session-history
 turn-rail frame** and placed by CSS directly below its marks on the same 28 px
-column (`right: 0`, `top: calc(100% + 10px)`, native `--turn-rail-band` height
-cap), so sticky positioning, dock/sidebar drag tracking and narrow-container
-hiding all come from the shell. A small measurement only supplies the right
-edge/composer top for the body-portaled cards. The
+column (`top: calc(100% + 10px)`, native `--turn-rail-band` height cap), so
+sticky positioning, dock/sidebar drag tracking and narrow-container hiding all
+come from the shell. The rail measures which side the native frame sits on
+(`data-psp-side="left" | "right"`; left on DSH 0.3.0, right on earlier hosts)
+and mirrors its tick, divider and search-toggle alignment; the hover preview and
+search cards open on the transcript-facing side. A small measurement only
+supplies the edge and composer top for the body-portaled cards. The
 hover preview and search cards are portaled to the document body (the native
 frame is transformed/contained, so fixed-position overlays inside it would
 resolve against the frame) and use viewport coordinates. Its marks reuse the
 native turn-rail tick style (20 x 2 px, 60 % width at rest, 90 % on hover,
-right-aligned on the native column), with a horizontal 32 x 1 divider and no
-visible scrollbar; a long history caps at the native band and scrolls its ticks
+aligned on the native column), with a horizontal 32 x 1 divider and no visible
+scrollbar; a long history caps at the native band and scrolls its ticks
 internally behind 24 px fade masks while the pinned 20 x 22 search button stays
 at the foot. The full-text hover card follows the native preview card style
 (line-clamped, panel elevation). The search card opens directly below the pinned
-magnifier (right edge on the rail column) or, with no room above the composer,
-to the magnifier's left (right edge 8 px from the button), clamped above the
-composer. A clicked prompt is copied silently through the Session input's
-`setDraft` — exact draft text and composer focus, with no confirmation chip,
-icon, or animation.
+magnifier, aligned on the rail column's outer edge (left edge on DSH 0.3.0), or,
+with no room above the composer, on the transcript-facing side of the
+magnifier, 8 px from the button, clamped above the composer. A clicked prompt is
+copied silently through the Session input's `setDraft` — exact draft text and
+composer focus, with no confirmation chip, icon, or animation.
 Registration id
 `power-suite.prompt-history-preview`, order 100, locale namespace
 `powerSuitePromptHistoryPreview`.
@@ -625,10 +628,11 @@ and disabled under `prefers-reduced-motion`. Resize recomputes the layout
 collapse to 48 px. Exiting restores the frame's previous inline `padding-right`
 and rail-width property exactly (removing them only when the plugin set them) and
 clears the marker after the transition; the inline grid style is never touched.
-While annotation is active the entire prompt-history rail family (rail, search
-card, preview card, divider, toggle) is hidden; normal mode is unaffected. The
-marquee adds at most the 24 most specific intersecting
-candidates.
+While annotation is active the prompt-history rail family (rail, search card,
+preview card, divider, toggle) stays visible and annotatable — DSH 0.3.0 moved
+the native turn rail and the prompt-history rail to the left edge, so they no
+longer overlap the annotation surface. The marquee adds at most the 24 most
+specific intersecting candidates.
 
 While active, window capture-phase listeners consume `pointerdown`, `pointerup`,
 `mousedown`, `mouseup`, `click`, `auxclick`, `dblclick`, `contextmenu`, and

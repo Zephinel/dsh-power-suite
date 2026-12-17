@@ -103,15 +103,15 @@ In the composer, press the configured modifier + ↑/↓ to recall previously se
 prompts. Plain ↑/↓ keep their original behavior. Change the modifier in the
 plugin settings (⌘/Ctrl, ⌥/Alt, Ctrl, Shift, or Off).
 
-Below the native turn rail at the conversation's right edge, a vertical rail
+Beside the native turn rail (left edge on DSH 0.3.0; right edge on earlier hosts), a vertical rail
 lists the current Session's prompts as small native-style ticks, oldest at the
 top (newest at the bottom), with a short horizontal divider separating the two
 groups. Hover or
-keyboard-focus a tick to read the full prompt and its time in a card to the
-left; click it (or press Enter) to copy the text into the composer draft — the
+keyboard-focus a tick to read the full prompt and its time in a card on the
+transcript-facing side; click it (or press Enter) to copy the text into the composer draft — the
 copy is silent, with no confirmation chip or animation. The **Search** button
-below the ticks stays put and opens a filter card directly below it, or to its
-left when there is no room above the composer; a blank click outside the card or Escape
+below the ticks stays put and opens a filter card directly below it, or toward
+the transcript when there is no room above the composer; a blank click outside the card or Escape
 closes it and clears the filter. A long history scrolls inside the rail while
 the search button stays at its foot. The rail is absent while the Session has no
 sent prompts.

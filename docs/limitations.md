@@ -3,7 +3,7 @@
 ## Packaging
 
 - This checkout is installed as a local `link:` bundle in a DSH profile, and
-  the package is published on npm as `0.2.2` (see
+  the package is published on npm as `0.2.3` (see
   [CHANGELOG.md](../CHANGELOG.md)). `npm run build` bundles `src/` into the
   gitignored `lib/` entries (Host ESM plus the browser entry bundled to a classic
   script); the npm
@@ -102,7 +102,7 @@
 ## Update notice
 
 - **Silent until a newer version is published.** The currently published release
-  (`0.2.2`) is its own `latest`, so installs on the latest stable release see no
+  (`0.2.3`) is its own `latest`, so installs on the latest stable release see no
   prompt until a newer stable version is published. A blocked `registry.npmjs.org`
   or `raw.githubusercontent.com` also means silence, not an error.
 - **It never updates anything.** **更新** only opens the bundle's Plugin detail
@@ -383,7 +383,7 @@
   text, exactly like a keyboard recall.
 - **Rail placement is owned by the native shell.** The rail is portaled inside
   the native Session-history turn-rail frame, directly below its marks on the
-  same 28 px column; its right edge, sticky vertical band, dock/sidebar drag
+  same 28 px column; its left/right edge alignment, sticky vertical band, dock/sidebar drag
   tracking and narrow-container hiding are the native frame's own layout. There
   is no JavaScript position loop for the rail. Because the native TurnNavigator
   renders nothing for fewer than two turn items, a one-turn Session (even with
@@ -399,10 +399,10 @@
   six lines instead of scrolling; the full prompt stays in the mark's accessible
   name.
 - **Search card placement.** With room above the composer, the card opens
-  directly below the pinned 20 x 22 magnifier with its right edge on the rail
-  column. When the button is close to the composer or the rail is long, the card
-  flips to the magnifier's left, 8 px from the button, and is clamped above the
-  composer. Opening the search never moves the button. There is no close (x)
+  directly below the pinned 20 x 22 magnifier, aligned on the rail column's outer
+  edge. When the button is close to the composer or the rail is long, the card
+  flips to the transcript-facing side of the magnifier, 8 px from the button, and
+  is clamped above the composer. Opening the search never moves the button. There is no close (x)
   button: a blank pointer press outside the card or Escape closes it and clears
   the filter (Escape returns focus to the magnifier).
 - **Current Session only.** The rail does not cross Sessions or Workspaces;

@@ -103,7 +103,6 @@ annotation mode and the launcher **fades/scales out in place** (~180 ms) with no
 docked copy in the rail header, so it never covers the page. Its accessible name
 states the action and its pressed state follows the mode.
 
-![The floating annotation launcher in the page's bottom-right corner while idle](assets/annotation-idle.png)
 
 - **Exactly one launcher control exists (`[data-psa-launcher]`):** visible and
   interactive while idle, hidden (`aria-hidden`, non-focusable, pointer-transparent)
@@ -128,7 +127,6 @@ states the action and its pressed state follows the mode.
 With the mode on, the page makes room for a **responsive right management rail**
 in a strip freed from the right edge instead of covering the conversation.
 
-![Annotation mode with the page shrunk and the rail in the freed right strip](assets/annotation-mode.png)
 
 - The active-mode rail (managed annotation list) uses the
   wide `clamp(320px, 24vw, 420px)` — ≈415 px at a 1728 px viewport — so rows and
@@ -477,8 +475,7 @@ The collection view is the redesigned management surface for singles and groups
   localized `aria-label`/`title`, and the footer/labels are localized EN/ZH.
 - **Width** — the sidebar widens to `clamp(320px, 24vw, 420px)` while the
   collection view is open (frame padding follows; compact rail returns on close);
-  narrow viewports use the overlay rail at the 320 px floor. Screenshots:
-  `docs/assets/annotation-collection.png` (light) and the phase-2 evidence set.
+  narrow viewports use the overlay rail at the 320 px floor. The phase-2 evidence set is kept as historical evidence.
 
 ### Pass-through
 
@@ -504,7 +501,6 @@ left of the rail when there is room. It is 320 px wide. On window resize a
 enough to stay on-screen; an unpinned popover is re-clamped against the anchored
 element.
 
-![A highlighted native control with its note popover](assets/annotation-selection.png)
 
 It shows:
 
@@ -603,8 +599,6 @@ whose origin Session is the current Session also shows its resolution status,
 while an other-session row shows the **Other session** badge instead. When the
 collection is empty the view shows **No annotations yet** with the hint
 **Select an element on the page to add your first annotation.**
-
-![Collection view in the rail with ordered annotated rows and inline notes](assets/annotation-collection.png)
 
 - **Scope counts** — the header states `{current} current · {other} other` for the
   whole collection, so it is obvious what a batch insert will touch.
@@ -985,7 +979,6 @@ chip services are unavailable. Insertion places the chip at the captured caret,
 preserves the rest of the draft, is one undo step, focuses the composer
 afterwards, and is never sent automatically.
 
-![One native batch group chip in the composer, not sent](assets/annotation-inserted.png)
 
 ### Composer reference chips (single and batch)
 

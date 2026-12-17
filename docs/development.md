@@ -122,6 +122,11 @@ load them.
    | `assets/readme-composer-gallery.webp` | Composer image gallery (`N / M` viewer over two pasted composer screenshots) |
    | `assets/readme-annotation.webp` | The Running & recent panel annotated in a demo session (compact marks + rail requirements; captured at 1728×1200 so the whole rail fits) |
 
+   The overview, composer-settings and annotation outputs are retained as
+   historical assets after the 0.2.3 screenshot audit; README links only
+   `readme-artifacts.webp` and `readme-composer-gallery.webp` until they are
+   recaptured.
+
    The annotation raws are captured at a taller 1728×1200 viewport so the
    whole rail is visible, and the hover-card/row-menu poses get extra padding
    so their popovers are never clipped. After composing and reviewing the
@@ -129,9 +134,11 @@ load them.
    (`pkill -f "dsh web --port 3199"`; remove `/tmp/ps-readme-home`,
    `/tmp/ps-readme-home-url.txt`) — nothing from the production GUI is touched.
 
-3. **Run the gates.** `README.md` links the five outputs by relative path, so
-   `node scripts/check-docs-links.mjs` (also part of `npm run check`) fails until
-   every composed file exists; re-run it after composing.
+3. **Run the gates.** After the 0.2.3 screenshot audit, README links only the
+   current artifacts and composer-gallery outputs by relative path; the
+   overview, composer-settings and annotation images remain historical outputs
+   until recaptured. `node scripts/check-docs-links.mjs` (also part of
+   `npm run check`) fails until every linked file exists; re-run it after composing.
 
 **Privacy rule.** The isolated instance contains only demo data, but the
 dashboard mode still masks every visible title/path before the screenshot so a
@@ -147,8 +154,8 @@ or Session id.
 
 ## Release flow
 
-The current published release on npm is **0.2.2** (first public release: 0.1.0
-on 2026-11-17); `package.json` stays at `0.2.2` until the next release
+The current published release on npm is **0.2.3** (first public release: 0.1.0
+on 2026-11-17); `package.json` stays at `0.2.3` until the next release
 preparation.
 Tagging and publishing are separate, explicit approvals, and the full procedure
 lives in the release skill

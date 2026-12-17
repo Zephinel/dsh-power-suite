@@ -52,7 +52,6 @@ Session has no sent prompts, or when the native turn rail itself is absent
 (the native TurnNavigator renders nothing for fewer than two turn items, so a
 one-turn Session keeps the keyboard recall but has no rail).
 
-![Prompt-history rail below the native turn rail, with a full-text preview card](assets/prompt-history-preview.png)
 
 - **Marks**: the prompts are native-style tick marks — 20 x 2 px, radius 2,
   aligned on the native turn-rail column's outer edge (left on DSH 0.3.0, right
@@ -109,11 +108,6 @@ one-turn Session keeps the keyboard recall but has no rail).
   preview/search cards are body portals in viewport coordinates and are
   re-anchored from the rail/toggle and composer geometry only when opened or
   resized.
-
-The rail with the search card open — with the button near the composer the card
-flips toward the transcript (8 px from the button on its column side):
-
-![Prompt-history rail with the search card open beside the magnifier](assets/prompt-history-search.png)
 
 While UI-element annotation is active, the whole prompt-history rail family
 (rail, search card, hover preview card, divider, and search toggle) stays visible

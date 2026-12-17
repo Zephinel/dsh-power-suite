@@ -11,11 +11,10 @@
 
 **一个插件，让 DeepSeek Harness（DSH）不只展示回答，更把整个工作会话摊开在眼前。** 它直接融入原生 Web 界面，提供「运行中与最近」卡片与活跃/非活跃分组、会话产物（Artifacts）浏览、提示历史与草稿附件记忆、多图预览画廊、中断会话恢复以及点选式 UI 元素标注——全部打包为单个 `power-suite` 插件。
 
-![工作区浏览、运行中与最近卡片、原生行菜单与会话统计悬停卡片](assets/readme-overview.webp)
 
 *全部截图均来自临时隔离的 DSH 演示实例与演示产物，不含任何个人数据。*
 
-> **当前状态**：`@zephinel/dsh-power-suite@0.2.2` 已发布到 npm（仅 Web 平台）；本版包含上方截图中的彩色烟雾流光、原生行几何与更新后的中英界面文案。版本变更见 [CHANGELOG](https://github.com/Zephinel/dsh-power-suite/blob/main/CHANGELOG.md)。
+> **当前状态**：`@zephinel/dsh-power-suite@0.2.3` 已发布到 npm（仅 Web 平台）；本版新增会话面板的「待你处理」提醒与「产物」入口，把最近活动迁到 DSH 会话投影，并让设置、标注与提示历史界面适配 DSH 0.3.0。版本变更见 [CHANGELOG](https://github.com/Zephinel/dsh-power-suite/blob/main/CHANGELOG.md)。
 
 [安装](#安装) · [总览](#总览) · [功能一览](#功能一览) · [快速上手](#快速上手) · [文档索引](#文档索引) · [本地开发](#获取代码与本地开发)
 
@@ -24,11 +23,11 @@
 从 npm 安装（需 `PATH` 中有 `pnpm`），安装后重载插件或重启 DSH Web 使 Host 端生效：
 
 ```bash
-dsh plugin --profile web add @zephinel/dsh-power-suite@0.2.2
+dsh plugin --profile web add @zephinel/dsh-power-suite@0.2.3
 dsh web
 ```
 
-也可在 Web 界面内安装：**插件 → 添加插件 → 输入 `@zephinel/dsh-power-suite@0.2.2` → 安装 → 立即启用**。本地源码安装（`link:` 依赖）与发版流程见 [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md)。
+也可在 Web 界面内安装：**插件 → 添加插件 → 输入 `@zephinel/dsh-power-suite@0.2.3` → 安装 → 立即启用**。本地源码安装（`link:` 依赖）与发版流程见 [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md)。
 
 ## 总览
 
@@ -36,7 +35,7 @@ dsh web
 
 - **侧栏顶部「运行中与最近」卡片。** 集中列出运行中与近期结束的会话，折叠展示嵌套子代理行；等待回答、计划审查或审批的会话标题前显示琥珀色小旗（`flag-fill`），当前会话带彩色烟雾高亮。悬停任意行即可查看原生**会话统计、Token 用量与上下文占比**。
 - **原生行菜单。** 点击顶层卡片行的 `…` 打开外壳共享上下文菜单，提供原生会话操作（不含置顶），保持原生材质、图标与快捷键提示。
-- **Host 端共享状态与侧栏宽度。** 已读标记、卡片置顶、最近活动时间及拖拽后的左侧栏宽度全部由 Host 持久化，刷新不丢失并在同一 Host 的多个浏览器间同步。
+- **共享状态、最近活动与侧栏宽度。** 已读标记、卡片置顶及拖拽后的左侧栏宽度由 Host 持久化，刷新不丢失并在同一 Host 的多个浏览器间同步；最近活动时间来自 DSH 的 `powerSuiteActivity` 会话投影，存量的会话由后台一次性回填。
 
 延伸阅读：[动态工作区](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/dynamic-workspaces.md) · [侧栏宽度](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/sidebar-width.md) · [中断会话](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/interrupted-sessions.md)。
 
@@ -56,9 +55,8 @@ dsh web
 
 围绕提问前后保留上下文：问过什么、附过什么、以及没跑完的轮次。
 
-![演示对话窗口：多轮回答、右侧提示历史轨道与悬停预览、输入框草稿以及右侧设置面板](assets/readme-composer.webp)
 
-- **提示历史。** 按设定的修饰键 + ↑/↓ 回溯当前会话已发送提示（普通方向键保持原生行为）；对话右边缘轨道按从旧到新排列历史刻度，支持时间戳、全文悬停预览、行内搜索与点击复制。
+- **提示历史。** 按设定的修饰键 + ↑/↓ 回溯当前会话已发送提示（普通方向键保持原生行为）；提示历史轨道沿用原生轮次轨道所在的边（DSH 0.3.0 在左侧，旧宿主在右侧），按从旧到新排列历史刻度，支持时间戳、全文悬停预览、行内搜索与点击复制。
 - **草稿附件与多图预览画廊。** 粘贴、拖入或选取的附件在页面生命周期内切换会话不丢失；输入框附带 2 张及以上图片时，点击缩略图打开连续的 `N / M` 预览器，支持方向键/滚轮切换与关闭后焦点归还（单图保持原生灯箱）。
 
 ![输入框多图预览画廊：顶部 1 / 2 计数、右侧翻页与关闭按钮](assets/readme-composer-gallery.webp)
@@ -71,7 +69,6 @@ dsh web
 
 页面右下角的圆形入口可一键开启点选标注模式；页面会自动让出右侧栏空间，不遮挡内容。
 
-![在演示会话中标注运行中与最近面板：页面编号标记与右侧栏三条修改说明](assets/readme-annotation.webp)
 
 - **所指即所选。** 悬停高亮目标元素（支持钻入原生悬停浮卡等浮层），浮窗内可直接查看定位摘要、调整父/子级元素并填写修改说明。
 - **持久标记与原生引用标签。** 每条标注都会以编号标记留在页面上（支持编辑、定位到元素、复制定位器与 5 秒撤销），并以原生内联引用标签（单条或批量分组）插入输入框，不会自动发送。
@@ -94,7 +91,7 @@ dsh web
 ## 快速上手
 
 1. 展开左侧栏：**运行中与最近**位于**工作区**上方，工作区按活跃度分为**活跃项目**与**非活跃项目**。
-2. 打开一个至少有两轮提示的会话：右边缘出现提示历史轨道，使用修饰键 + ↑/↓ 可在输入框回溯历史提示。
+2. 打开一个至少有两轮提示的会话：原生轮次轨道旁会出现提示历史轨道（DSH 0.3.0 在左侧），使用修饰键 + ↑/↓ 可在输入框回溯历史提示。
 3. 在右侧栏点击 **文件 → 产物**，浏览并悬停预览会话生成的文件与你附带的附件。
 4. 点击右下角圆形入口开启元素标注，点选界面区域并把引用标签插入输入框。
 5. 打开 **插件 → DSH 增强套件**（DSH Power Suite）调整提示历史修饰键与两个保留时间窗口。
@@ -120,7 +117,7 @@ npm ci
 npm run check
 ```
 
-**前置环境**：DSH 0.3.0 插件接口，当前在 **DSH 0.3.0-rc.2** 宿主上验证（宿主从 rc.1 换到 rc.2 后复跑：实机完整侧栏 58 PASS / 7 SKIP / 8 FAIL —— 7 个实时数据行加偶发的 `c4-4`；有一个子代理子行在跑时 `--pin` 26 PASS / 2 FAIL —— 两项分别是时序抖动 `r3-3` 与第二 profile 数据为空的 `r3-8`，`r3-10`/`r3-13`/`r3-14`/`r2-*` 均通过；`--layout` 侧栏宽度 12 PASS / 0 FAIL；`annotation.e2e.mjs --smoke` 6/0/0、`--scenario 12` 7/0/0；rc.1 的两轮是 59/7/7 与 57/7/9）、Node.js `^24.22.3 || >=26.13.1`（DSH 0.3.0 的运行时要求；仓库自身测试只需 `>= 22.18` 的原生 TypeScript 类型剥离，CI 使用 Node 24）、`pnpm`（供 `dsh plugin add` 调用）、Git，以及可选的 Google Chrome（用于运行本地浏览器套件：`node test/browser/sidebar.e2e.mjs --smoke`、`annotation.e2e.mjs --smoke`、`update-prompt.e2e.mjs`）。
+**前置环境**：DSH 0.3.0 插件接口，当前在 **DSH 0.3.0-rc.2** 宿主上验证（最新一次实机完整侧栏：71 PASS / 2 SKIP / 0 FAIL，页面错误 0；两项跳过是关闭截图的图库行与当时未挂载的提示历史卡片）、Node.js `^24.22.3 || >=26.13.1`（DSH 0.3.0 的运行时要求；仓库自身测试只需 `>= 22.18` 的原生 TypeScript 类型剥离，CI 使用 Node 24）、`pnpm`（供 `dsh plugin add` 调用）、Git，以及可选的 Google Chrome（用于运行本地浏览器套件：`node test/browser/sidebar.e2e.mjs --smoke`、`annotation.e2e.mjs --smoke`、`update-prompt.e2e.mjs`）。
 
 无运行时依赖，无独立 watch 服务：修改代码后运行 `npm run build`（浏览器改动刷新页面即可，Host 改动需重载插件或重启 `dsh web`）。完整命令与部署流程见 [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md)。
 

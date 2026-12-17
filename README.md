@@ -11,11 +11,10 @@ English | [中文](README.zh.md)
 
 **One plugin that makes DeepSeek Harness (DSH) show the working session, not only the answer.** It augments the native Web shell with a Running & recent panel and activity buckets, a Session artifacts browser, prompt history, draft attachment memory, a multi-image composer gallery, interrupted-session recovery, and point-and-click UI annotation — all as one `power-suite` plugin row.
 
-![The Workspaces browser, the Running & recent panel, the native row menu and a row hover card with session statistics, token usage and context usage](assets/readme-overview.webp)
 
 *All screenshots come from a temporary, isolated DSH instance with demo Sessions and demo artifacts; no personal content is involved.*
 
-> **Current status**: `@zephinel/dsh-power-suite@0.2.2` is published on npm (Web platform only); this release ships the colored smoke atmosphere, the native row geometry and the refreshed bilingual UI copy shown above. See [CHANGELOG](https://github.com/Zephinel/dsh-power-suite/blob/main/CHANGELOG.md).
+> **Current status**: `@zephinel/dsh-power-suite@0.2.3` is published on npm (Web platform only); this release adds the Session panel's Pending input activity and Artifacts shortcut, moves last-activity to DSH's Session projection, and brings the settings, annotation and prompt-history surfaces up to date with DSH 0.3.0. See [CHANGELOG](https://github.com/Zephinel/dsh-power-suite/blob/main/CHANGELOG.md).
 
 [Install](#install) · [Overview](#overview) · [Features](#features-at-a-glance) · [Quick start](#quick-start) · [Documentation](#documentation) · [Local development](#get-the-code-and-local-development)
 
@@ -24,11 +23,11 @@ English | [中文](README.zh.md)
 Install from npm (requires `pnpm` on `PATH`), then reload the plugin or restart DSH Web so the Host half loads:
 
 ```bash
-dsh plugin --profile web add @zephinel/dsh-power-suite@0.2.2
+dsh plugin --profile web add @zephinel/dsh-power-suite@0.2.3
 dsh web
 ```
 
-Or install in the Web UI via **Plugins → Add plugin → `@zephinel/dsh-power-suite@0.2.2` → Install → Enable now**. Local checkout installation (`link:` dependency) and release steps live in [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md).
+Or install in the Web UI via **Plugins → Add plugin → `@zephinel/dsh-power-suite@0.2.3` → Install → Enable now**. Local checkout installation (`link:` dependency) and release steps live in [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md).
 
 ## Overview
 
@@ -36,7 +35,7 @@ The suite works inside the native shell instead of beside it; unloading the plug
 
 - **Running & recent, at the top of the sidebar.** Lists running and recently finished Sessions, nests delegated subagent rows, marks Sessions waiting on a question, plan review or approval with an amber `flag-fill`, and highlights the active row with its colored smoke glow. Hover a row for native **Session statistics**, **Token usage** and **Context usage**.
 - **Native row menus.** A top-level card row's "…" menu opens the shell's shared context-menu popup with the native Session actions (Pin is left out): native material, icons and shortcut hints.
-- **Host-shared state and sidebar width.** Read marks, card pins, last-activity times and the dragged left sidebar width are owned by the Host, surviving reloads and syncing across browsers on the same Host.
+- **Shared state, activity and sidebar width.** Read marks, card pins and the dragged left sidebar width are owned by the Host, surviving reloads and syncing across browsers on the same Host. Last-activity times come from DSH's `powerSuiteActivity` Session projection, with a one-time background backfill for stored Sessions.
 
 Read more: [Dynamic Workspaces](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/dynamic-workspaces.md) · [Sidebar width](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/sidebar-width.md) · [Interrupted sessions](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/interrupted-sessions.md).
 
@@ -56,9 +55,8 @@ Read more: [Session artifacts](https://github.com/Zephinel/dsh-power-suite/blob/
 
 The composer keeps the work around the prompt: what you asked before, what you attached, and turns that did not finish.
 
-![A demo DSH chat window with the release-checklist answer and composer, the prompt history rail with its hover preview, and the suite settings section beside it](assets/readme-composer.webp)
 
-- **Prompt history.** Modifier + ↑/↓ recalls earlier prompts in this Session while plain arrows stay native. A right-edge rail lists sent prompts oldest-first with timestamps, hover preview, inline search and click-to-copy.
+- **Prompt history.** Modifier + ↑/↓ recalls earlier prompts in this Session while plain arrows stay native. The prompt-history rail shares the native turn-rail column (left edge on DSH 0.3.0; right edge on earlier hosts) and lists sent prompts oldest-first with timestamps, hover preview, inline search and click-to-copy.
 - **Draft attachments & multi-image gallery.** Pasted, dropped or picked files survive Session switches for the page lifetime; clicking any thumbnail when two or more images are attached opens a continuous `N / M` viewer with arrow/wheel navigation and focus return (single images keep the native lightbox).
 
 ![The composer image gallery over a demo DSH session: a 1 / 2 counter at the top, next/close controls at the right and the first pasted screenshot filling the viewer](assets/readme-composer-gallery.webp)
@@ -71,7 +69,6 @@ Read more: [Prompt history](https://github.com/Zephinel/dsh-power-suite/blob/mai
 
 A round launcher at the bottom-right toggles point-and-click annotation; the page narrows for a right rail instead of being covered.
 
-![Annotating the Running & recent panel in a demo DSH session: compact numbered markers on the panel header, a recent row and its disclosure chevron, with the annotation rail showing the three requirement texts](assets/readme-annotation.webp)
 
 - **Point & drill into surfaces.** Hover outlines elements including floating hover cards; the popover offers locator summary, parent/child stepping and requirement editing.
 - **Persisted markers & native chips.** Annotations persist as numbered page markers (with edit, go to element, copy locator and 5 s undo) and insert into the composer as native inline reference chips — single or batched — without sending.
@@ -94,7 +91,7 @@ All features ship together in `@zephinel/dsh-power-suite` (Loader row `power-sui
 ## Quick start
 
 1. Expand the left sidebar: **Running & recent** sits above **Workspaces**, split into **Active Projects** and **Inactive Projects**.
-2. Open a Session with at least two sent prompts: the prompt-history rail appears on the right edge, and modifier + ↑/↓ recalls earlier prompts.
+2. Open a Session with at least two sent prompts: the prompt-history rail appears beside the native turn rail (left edge on DSH 0.3.0), and modifier + ↑/↓ recalls earlier prompts.
 3. Open **Files → Artifacts** in the right sidebar to browse and Quick Look generated files and provided attachments.
 4. Click the round bottom-right launcher to annotate elements and insert native reference chips.
 5. Configure the prompt-history modifier and retention windows under **Plugins → DSH Power Suite**.
@@ -120,7 +117,7 @@ npm ci
 npm run check
 ```
 
-**Prerequisites**: DSH 0.3.0 plugin interface, verified against the current **DSH 0.3.0-rc.2** host (re-run after the host moved from rc.1: live full sidebar 58 PASS / 7 SKIP / 8 FAIL — the seven live-data rows plus the intermittent `c4-4`; `--pin` 26 PASS / 2 FAIL with one subagent child active — the two are the timing flake `r3-3` and the data-starved second-profile `r3-8`, while `r3-10`/`r3-13`/`r3-14`/`r2-*` pass; `--layout` sidebar-width 12 PASS / 0 FAIL; `annotation.e2e.mjs --smoke` 6/0/0 and `--scenario 12` 7/0/0; the rc.1 runs were 59/7/7 and 57/7/9), Node.js `^24.22.3 || >=26.13.1` (the DSH 0.3.0 runtime requirement; the repository's own tests need only `>= 22.18` for native TypeScript type stripping, and CI runs Node 24), `pnpm` (used by `dsh plugin add`), Git, and optional Google Chrome for the local browser suites (`node test/browser/sidebar.e2e.mjs --smoke`, `annotation.e2e.mjs --smoke`, `update-prompt.e2e.mjs`).
+**Prerequisites**: DSH 0.3.0 plugin interface, verified against the current **DSH 0.3.0-rc.2** host (latest live full-sidebar run: 71 PASS / 2 SKIP / 0 FAIL, 0 page errors; the skips are the screenshot-disabled gallery row and an unmounted prompt-history card), Node.js `^24.22.3 || >=26.13.1` (the DSH 0.3.0 runtime requirement; the repository's own tests need only `>= 22.18` for native TypeScript type stripping, and CI runs Node 24), `pnpm` (used by `dsh plugin add`), Git, and optional Google Chrome for the local browser suites (`node test/browser/sidebar.e2e.mjs --smoke`, `annotation.e2e.mjs --smoke`, `update-prompt.e2e.mjs`).
 
 No runtime dependencies and no watch server: rebuild with `npm run build` (refresh the browser after client changes; reload the plugin or restart `dsh web` after Host changes). Full command table and deployment/release steps: [docs/development.md](https://github.com/Zephinel/dsh-power-suite/blob/main/docs/development.md).
 

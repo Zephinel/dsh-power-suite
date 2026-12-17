@@ -36,7 +36,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   the reported `current` is the package version (catches bundle-only root bugs);
 - the release-notes gate (`scripts/check-release-notes.mjs`).
 
-### Current gates (2026-12-15, Node 24.24.0)
+### Current gates (2026-12-17, Node 24.24.0)
 
 - `npm run build`: **`lib/index.js` 834.8 kB** (Host ESM bundle, including the bundled zod) and
   **`lib/client.js` 955.4 kB** (ESM `src/client.js` + `src/browser/` bundled to a
@@ -70,16 +70,15 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 - `npm run check`: passed (`104 TypeScript modules, 1 JavaScript module(s), 37 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
-  `current=0.2.2`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 445-test Node suite, and the release-notes gate (`0.2.2; 6 highlights, 6 English`),
+  `current=0.2.3`) and built-browser smoke (8 injects), local docs/hygiene checks,
+  the 445-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
   then `pack:check`.
-- `npm run pack:check`: **83 files**; inspect the file list rather than the byte totals
+- `npm run pack:check`: **85 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
-- Isolated served bundle (5128669): boot graph lists
-  `plugins/??@zephinel/dsh-power-suite/client.js&rev=29bc3dccf100`; installed
-  `lib/client.js` is 980,746 B (sha256 dffe95…), served 980,828 B = installed +
-  82 B source-map trailer; the served text starts with `"use strict";` and has
-  no top-level import/export (classic IIFE); the source map is 1,109,650 B.
+- Isolated served bundle: the boot graph lists the client bundle URL; the served
+  bundle equals the installed package file plus only its source-map trailer, the
+  served text starts with `"use strict";`, and it has no top-level import/export
+  (classic IIFE).
 - Client-entry caveat: a long-running GUI that resolved the old `src/client.js`
   path must be restarted after a client-entry change (the 2026-11-18 restart
   resolved the observed ES-module boot failure); use an isolated instance when a
@@ -95,7 +94,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   shipped `lib/client.js` in a vm, asserts the DSH module id and calls the factory
   (`inject`/`apply`) — the source e2e bundle alone no longer stands in for the
   artifact.
-- `npm run check:release`: **PASS** — 75 packaged files installed into a throwaway
+- `npm run check:release`: **PASS** — 85 packaged files installed into a throwaway
   `$DSH_HOME`; it deletes `lib/` first so `npm pack` must rebuild it through
   `prepare`, then the packed `lib/` matches the fresh build, every other packed
   file is byte-identical to the tarball and the checkout, and the mounted `power-suite`
@@ -3595,3 +3594,17 @@ through CDP in the suite.
 - Host restarted 2026-12-16 12:49:52 EST with DSH 0.3.0-rc.2; Node v24.24.0; the worktree client (963 KiB) was injected. After the restart only one top-level Session was inside the 24-hour window, so two tiny fresh subagent fixture Sessions were started to restore two nested `.psd-child` rows. Finished-session retention was temporarily set to 24 hours for the run and restored to 360 minutes afterwards; the pin document stayed empty.
 - `node test/browser/sidebar.e2e.mjs --no-shots` → **PASS 71 / SKIP 2 / FAIL 0**, **page errors 0**, ignored shell Session-reference noise 0, **116.8 s**, **exit 0**. SKIPs: `gallery-6` (screenshots disabled) and `c2-1` (prompt-history rail card not mounted at that moment). The preceding run was 70 PASS / 2 SKIP / 1 FAIL with the known intermittent `c4-4` cache-timing check; the rerun was fully green.
 - Harness-only fixes that closed the B4 failures: `b4-0`/`b4-2`/`b4-4`/`files-9`/`ensureParentRowCurrent` target the row's `.psd-run-open` button centre and scroll the row into view (the old fixed `main.left+30` point hit the reveal-expanded pin button when the row was still hovered, which pinned the Session and caused cascades); `b1-6` uses the first child of the first parent for the gap probe instead of two top-level rows with the whole child group between them; `b1-3` measures the title against the content pill's own right edge; `b4-13` reads the native tertiary-time reference from a non-current native Session row (opening collapsed Workspace rows if needed) because the plugin intentionally lifts the current native row's time to primary; `b4-9` applies a 0.15 measurement tolerance around the owner-accepted ~2.5:1 contrast for the animated state dot/dark title (it observes 2.39–2.49:1); the installed shell's rapid-switch console noise (`Sidebar Session opening failed: … Session reference "…" is released`) is counted separately as ignored shell noise, not as a plugin page error (0 in the green run). No product code changed in this round.
+
+## 2026-12-17 — 0.2.3 release preparation
+
+- **Version and docs**: the release commit raises `package.json` / `package-lock.json` to **0.2.3**, moves the `Unreleased` entries under `## [0.2.3] - 2026-12-17`, and adds `release-notes/0.2.3.md` / `.en.md` with six highlights each. README status/install pins, the development/update-check/limitations release-state sentences, docs-audit metadata and the documentation gates now name 0.2.3.
+- **Pre-tag documentation audit (six classes)**: corrected activity ownership (last-activity comes from the `powerSuiteActivity` Session projection), the DSH 0.3.0 prompt-history rail placement across README/overview/usage/architecture/limitations, the annotation-mode statement that the rail is visible, the README status summary and the stale DSH 0.3.0-rc.2 live-e2e prerequisite counts. Removed the two prompt-history screenshots that showed the pre-0.3.0 right-edge rail. The first fresh independent pre-tag verifier (`power-pretag-verifier`) returned **REQUEST CHANGES** on screenshot findings: five annotation screenshots still showed pre-copy-audit wording, and the README overview/composer images predated the 0.2.3 card-row/settings surface changes. The follow-up removes those seven image references from the as-built docs (the files remain historical assets). Every shipped change since v0.2.2 has an entry under the dated 0.2.3 heading; the release-state, count, environment, prose, screenshot and changelog classes were all checked.
+- **Gate**: `npm run check` PASS — Node **445/445**, 37 test files, **104 TypeScript modules**, 1 JavaScript module, docs links **30** Markdown files, release-notes **0.2.3** (6 highlights, 6 English), pack **85** entries; build host **834.8 kB**, client **955.4 kB**; `npm run check:release` **PASS** (85 packaged files); `npm run check:docs-links`, `npm run check:release-notes`, `node scripts/check-docs-audit.mjs --scan` (6 host-version claims match `0.3.0-rc.2`) and `git diff --check` pass. The independent pre-tag verifier and the publish result are recorded separately after this preparation.
+- **Evidence boundary**: the release changes version/docs/release notes only; the product code is the 2026-12-15 tree already covered by the live 0.3.0-rc.2 browser evidence above. No new browser suite was run for this preparation; marketplace index state is not asserted as current.
+
+## 2026-12-17 — 0.2.3 pre-tag verification round 2
+
+- A fresh independent verifier (`power-pretag-verifier-r2`) returned **REQUEST CHANGES**: while README links for the rejected overview/composer images were gone, `screenshots.json` still exposed those two images as marketplace screenshots, `readme-annotation.webp` was still linked from both READMEs and the manifest, `docs/development.md` still said the README links five outputs, and three 0.2.3 CHANGELOG bullets that still carried earlier gate counts (454/454, 105 TypeScript modules, 83 entries, client 953.9 kB).
+- **Fix**: remove `readme-annotation.webp` from both READMEs; reduce `screenshots.json` to the two still-current outputs (`readme-artifacts.webp`, `readme-composer-gallery.webp`); document that the overview, composer-settings and annotation images are historical until recaptured; update the 0.2.3 CHANGELOG counts to 445/445 tests, 104 TypeScript modules / 37 test files, 85 packed entries and client 955.4 kB.
+- **Gate**: `npm run check` PASS; `npm run check:release` PASS (85 packaged files); docs links 30; release-notes 0.2.3 (6 + 6 highlights); `check-docs-audit --scan` reports 6 host-version claims at `0.3.0-rc.2`; `git diff --check` clean. A fresh pre-tag verifier is run on the fixed tree before tagging.
+- **Evidence boundary**: the removed images stay on disk as historical assets; the remaining two README images (Artifacts list and composer gallery) were the ones the verifier found on unchanged surfaces.
