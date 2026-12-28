@@ -12,6 +12,20 @@ passed with `--client` still inject unchanged.
 node test/browser/annotation.e2e.mjs
 ```
 
+`quicklook-scroll.e2e.mjs` is a standalone headless-Chrome regression for the
+hover Quick Look scroll contract; it needs Chrome but no running DSH GUI:
+
+```bash
+node test/browser/quicklook-scroll.e2e.mjs
+```
+
+It drives real mouse and wheel input against the production Quick Look
+controller: the pointer remains inside the card after an inner code scroll and
+an outside scroll, all scrollable preview layers contain overscroll, and an
+outside scroll after the pointer leaves still dismisses the card. Set
+`QUICKLOOK_SOURCE_ROOT` to another checkout to run it against a different
+revision.
+
 > If the running GUI predates a change to the plugin client entry (`exports`/
 > `lib/`), it keeps resolving the old `src/client.js` path. After Phase 3 that
 > path is an ES module, so the live plugin fails to boot until the GUI is

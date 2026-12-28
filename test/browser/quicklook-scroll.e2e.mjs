@@ -207,6 +207,10 @@ try {
   const mouse = async (x, y) => {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
   }
+  // Let the emulated viewport's async window resize reach the page before
+  // hovering; the Quick Look resize listener closes an opening card.
+  await waitFor('window.innerWidth === 1200 && window.innerHeight === 800', 'viewport applied')
+  await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
   await waitFor('document.readyState === "complete" && !!document.querySelector("#file-row")', 'page ready')
   const installError = await evaluate('window.__installError || null')
   if (installError !== null) throw new Error(`Quick Look install failed: ${installError}`)
@@ -227,7 +231,9 @@ try {
   await evaluate('document.querySelector("#outside").scrollTop = 300')
   await sleep(80)
   check(await evaluate('!!document.querySelector(".dsa-quicklook")'), 'an outside scroll does not dismiss the card while the pointer is inside it')
+  check(await evaluate('getComputedStyle(document.querySelector(".dsa-quicklook-layer")).overscrollBehaviorY') === 'contain', 'the preview layer contains overscroll')
   check(await evaluate('getComputedStyle(document.querySelector(".dsa-code")).overscrollBehaviorY') === 'contain', 'the code preview contains overscroll')
+  check(await evaluate('(() => { const host = document.createElement("div"); host.className = "dsa-md"; const pre = document.createElement("pre"); host.appendChild(pre); document.body.appendChild(host); const value = getComputedStyle(pre).overscrollBehaviorY; host.remove(); return value; })()') === 'contain', 'markdown code blocks contain overscroll')
   await mouse(80, 60)
   await sleep(80)
   await evaluate('document.querySelector("#outside").scrollTop = 500')
