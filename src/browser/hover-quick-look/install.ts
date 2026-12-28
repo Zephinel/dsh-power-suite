@@ -104,6 +104,7 @@ interface QuickLookState {
   size: QuickLookSize | null
   resizing: boolean
   enteredCard: boolean
+  pointerInCard: boolean
   lastCardDistance: number | null
   pendingRow: QuickLookElement | null
   pendingEntry: QuickLookEntry | null
@@ -136,6 +137,7 @@ const quickLookState: QuickLookState = {
   size: null,
   resizing: false,
   enteredCard: false,
+  pointerInCard: false,
   lastCardDistance: null,
   pendingRow: null,
   pendingEntry: null,
@@ -414,6 +416,7 @@ function closeQuickLook(): void {
   }
   quickLookState.current = null
   quickLookState.enteredCard = false
+  quickLookState.pointerInCard = false
   quickLookState.lastCardDistance = null
 }
 
@@ -591,9 +594,13 @@ function ensureQuickLookCard(): QuickLookElement {
   card.append(header, body, footer, handle)
   card.addEventListener('mouseenter', (): void => {
     quickLookState.enteredCard = true
+    quickLookState.pointerInCard = true
     cancelQuickLookClose()
   })
-  card.addEventListener('mouseleave', (): void => scheduleQuickLookClose(QUICKLOOK_CARD_EXIT_DELAY))
+  card.addEventListener('mouseleave', (): void => {
+    quickLookState.pointerInCard = false
+    scheduleQuickLookClose(QUICKLOOK_CARD_EXIT_DELAY)
+  })
   document.body.appendChild(card)
   quickLookState.card = card
   return card
@@ -1050,9 +1057,7 @@ export function installQuickLook(ctx: HoverQuickLookContext, deps: HoverQuickLoo
       const card = quickLookState.card
       if (card === null) return
       const targetInsideCard = isQuickLookNode(event.target) && card.contains(event.target)
-      const pointer = quickLookState.lastPointer
-      const pointerInsideCard = pointer !== null && quickLookCardDistance(pointer.x, pointer.y) === 0
-      if (shouldQuickLookDismissOnScroll(targetInsideCard, pointerInsideCard)) closeQuickLook()
+      if (shouldQuickLookDismissOnScroll(targetInsideCard, quickLookState.pointerInCard)) closeQuickLook()
     }
     const onResize = (): void => closeQuickLook()
     const onMove = (event: QuickLookPointerEvent): void => {
@@ -1076,6 +1081,7 @@ export function installQuickLook(ctx: HoverQuickLookContext, deps: HoverQuickLoo
       quickLookState.lastCardDistance = distance
       if (distance === 0) {
         quickLookState.enteredCard = true
+        quickLookState.pointerInCard = true
         cancelQuickLookClose()
         return
       }
@@ -1103,6 +1109,7 @@ export function installQuickLook(ctx: HoverQuickLookContext, deps: HoverQuickLoo
       if (event.key === 'Escape') closeQuickLook()
     }
     const onWindowLeave = (): void => {
+      quickLookState.pointerInCard = false
       if (quickLookState.phase !== 'opening' && quickLookState.phase !== 'switching') return
       clearQuickLookTimer()
       quickLookState.phase = quickLookState.card === null ? 'idle' : 'open'
