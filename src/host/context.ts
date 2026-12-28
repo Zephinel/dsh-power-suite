@@ -76,7 +76,7 @@ export interface SessionQueryService {
 /** The subset of the Workspace registry the suite uses. */
 export interface WorkspaceRegistryService {
   get(id: string): unknown
-  resolveByPath(path: string): Promise<{ id: string } | undefined>
+  resolveBySession(sessionId: string): { id: string } | undefined
 }
 
 /** One DSH Host context as seen by this suite. */

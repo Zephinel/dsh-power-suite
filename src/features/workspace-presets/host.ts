@@ -3,15 +3,15 @@
  * agent presets.
  *
  * Two authenticated routes let the Workspace menu read and store one
- * Workspace's override; an `agent/created` listener applies that override to a
- * blank Session created in the Workspace. Applying there matters: the listener
- * runs before the Agent is published and before queued input is released, so
- * the first turn already runs under the Workspace preset instead of racing a
- * UI-side switch.
+ * Workspace's override. Browser creation flows name the preset explicitly on
+ * the create request; an `agent/created` listener applies the override on the
+ * Host only as a best-effort path when the Session's Workspace membership is
+ * already recorded at that moment (DSH 0.4 attaches a new Session after
+ * `agent/created`, so the Host does not wait or retry).
  *
- * The stored override never overrides an explicit choice: a Session composed
- * under a preset other than the deployment default (Creator mode, for example)
- * keeps it. A Workspace without an override follows the global default.
+ * The Host path only replaces a Session recording the deployment default; a
+ * Session recording another preset (Creator mode, for example) keeps it. A
+ * Workspace without an override follows the global default.
  */
 
 import { type HostContext } from '../../host/context.ts'
@@ -169,16 +169,9 @@ async function handleSet(ctx: HostContext, store: ReturnType<typeof createPreset
   return sendJson(200, { workspaceId, preset: stored })
 }
 
-/**
- * Apply one Workspace's default preset to a Session the Workspace's menu would
- * call a new conversation.
- * @param {Record<string, unknown>} ctx - Host context.
- * @param {Record<string, unknown>} store - preset store.
- * @param {Record<string, unknown>} agent - the Agent just announced by `agent/created`.
- * @returns {Promise<void>} resolves after the preset settles or the Session is left alone.
- */
+/** One `agent/created` payload's session slice. */
 interface AgentEvent {
-  session?: { header?: Record<string, unknown> }
+  session?: { id?: string; header?: Record<string, unknown> }
 }
 
 /** Whether one agent/created payload carries the session view used by this feature. */
@@ -188,23 +181,61 @@ function isAgentEvent(value: unknown): value is AgentEvent {
   return session === undefined || session === null || isRecord(session)
 }
 
-async function applyWorkspaceDefault(ctx: HostContext, store: ReturnType<typeof createPresetStore>, agent: AgentEvent) {
+/**
+ * Resolve the Workspace that owns one Session.
+ *
+ * DSH 0.4 records Workspace membership by Session id; a directory never
+ * decides membership. An unattached Session has no confirmed Workspace.
+ * @param registry - Host Workspace registry.
+ * @param sessionId - Session identity to resolve.
+ * @returns the owning Workspace, or undefined when membership is not recorded.
+ */
+export async function resolveWorkspaceForSession(
+  registry: Pick<HostContext['workspaceRegistry'], 'resolveBySession'>,
+  sessionId: string
+): Promise<{ id: string } | undefined> {
+  return registry.resolveBySession(sessionId)
+}
+
+/**
+ * Apply one Workspace's default preset to a new Session.
+ * Host application is best-effort: it only acts when the Session's Workspace
+ * membership is already recorded, and re-checks the Agent and turn state after
+ * every asynchronous read before selecting a preset.
+ * @param ctx - Host context.
+ * @param store - Workspace preset store.
+ * @param agent - Agent announced by `agent/created`.
+ * @param isActive - optional lifetime guard supplied by the plugin installer.
+ * @returns true when no further attempt is useful; false when membership is unconfirmed.
+ */
+export async function applyWorkspaceDefault(
+  ctx: HostContext,
+  store: ReturnType<typeof createPresetStore>,
+  agent: AgentEvent,
+  isActive: () => boolean = () => true
+): Promise<boolean> {
   const session = agent?.session
-  if (session === undefined || session === null) return
+  if (session === undefined || session === null) return true
   const header = session.header
-  if (header === undefined) return
-  if (header.origin === 'subagent') return
-  if (typeof header.delegationDepth === 'number' && header.delegationDepth > 0) return
-  if (typeof header.cwd !== 'string' || header.cwd.length === 0) return
-  if (ctx.agents.turnBoundaryOf(session).lastTurn !== 0) return
-  const workspace = await ctx.workspaceRegistry.resolveByPath(header.cwd)
-  if (workspace === undefined) return
+  if (header === undefined) return true
+  if (header.origin === 'subagent') return true
+  if (typeof header.delegationDepth === 'number' && header.delegationDepth > 0) return true
+  if (ctx.agents.turnBoundaryOf(session).lastTurn !== 0) return true
+  if (!isActive()) return true
+  if (typeof session.id !== 'string' || session.id.length === 0) return true
+  const workspace = await resolveWorkspaceForSession(ctx.workspaceRegistry, session.id)
+  if (!isActive()) return true
+  if (workspace === undefined) return false
   const target = await store.get(workspace.id)
-  if (target === null) return
-  if (typeof target !== 'string') return
+  if (!isActive()) return true
+  if (target === null) return true
+  if (typeof target !== 'string') return true
   const current = ctx.agentPresets.presetForSession(session)
-  if (!shouldApplyPreset({ current, globalDefault: ctx.agentPresets.defaultId, target })) return
+  if (!shouldApplyPreset({ current, globalDefault: ctx.agentPresets.defaultId, target })) return true
+  if (ctx.agents.turnBoundaryOf(session).lastTurn !== 0) return true
+  if ((ctx.agents.get(session.id) as unknown) !== agent) return true
   await ctx.agentPresets.select(agent, target)
+  return true
 }
 
 /**
@@ -214,6 +245,7 @@ async function applyWorkspaceDefault(ctx: HostContext, store: ReturnType<typeof 
  */
 export function installWorkspacePresets(ctx: HostContext) {
   const store = createPresetStore(harnessHome())
+  let disposed = false
   ctx.effect(() => ctx.connection.fetch.register({
     path: GET_ROUTE,
     methods: ['GET'],
@@ -228,10 +260,11 @@ export function installWorkspacePresets(ctx: HostContext) {
   }), `power-suite: workspace-presets POST ${SET_ROUTE}`)
   ctx.on('agent/created', async ({ agent }) => {
     try {
-      if (isAgentEvent(agent)) await applyWorkspaceDefault(ctx, store, agent)
+      if (isAgentEvent(agent)) await applyWorkspaceDefault(ctx, store, agent, () => !disposed)
     } catch {
       // A Workspace default is a convenience, never a precondition: a refused
       // selection leaves the new Session on the preset it already composed.
     }
   })
+  ctx.effect(() => () => { disposed = true }, 'power-suite: workspace-presets lifetime')
 }

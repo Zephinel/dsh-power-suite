@@ -36,13 +36,13 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   the reported `current` is the package version (catches bundle-only root bugs);
 - the release-notes gate (`scripts/check-release-notes.mjs`).
 
-### Current gates (2026-12-17, Node 24.24.0)
+### Current gates (2026-12-28, Node 24.24.0)
 
-- `npm run build`: **`lib/index.js` 834.8 kB** (Host ESM bundle, including the bundled zod) and
+- `npm run build`: **`lib/index.js` 835.3 kB** (Host ESM bundle, including the bundled zod) and
   **`lib/client.js` 955.4 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **445 tests, 445 passed, 0 failed**, **37 test files** (in a
+- `npm test`: **453 tests, 453 passed, 0 failed**, **37 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
   skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
@@ -71,7 +71,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
   `current=0.2.3`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 445-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
+  the 453-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
   then `pack:check`.
 - `npm run pack:check`: **85 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
@@ -104,7 +104,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   `Release-Notes-Review: sha256=<hash>` line is required before publishing
   (covered by `test/release-notes-approval.test.js`).
 
-- Live host: the browser e2e suites ran against **DSH 0.3.0-rc.2**; their dated runs, counts and known live-data failures are under [Browser e2e run records](#browser-e2e-run-records-dated).
+- Live host: the current host is **DSH 0.4.0-rc.1** (compatibility unit/build and isolated release gates); the browser e2e suites last ran on host `0.3.0-rc.2` and were not re-run on 0.4.0-rc.1. Their dated runs, counts and known live-data failures are under [Browser e2e run records](#browser-e2e-run-records-dated).
 
 ## Browser e2e run records (dated)
 

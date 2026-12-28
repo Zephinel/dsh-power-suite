@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js `^24.22.3 || >=26.13.1` — the requirement of the DSH 0.3.0 runtime this bundle installs into (`engines.node` mirrors it). The repository's own tests import the TypeScript Host sources through Node's native type stripping, which needs only Node 22.18+; CI runs on Node 24.
+- Node.js `^24.22.3 || >=26.13.1` — the requirement of the DSH 0.4.0 runtime this bundle installs into (`engines.node` mirrors it; `engines.dsh` requires `^0.4.0-rc.1`). The repository's own tests import the TypeScript Host sources through Node's native type stripping, which needs only Node 22.18+; CI runs on Node 24.
 - npm — run `npm ci` once; it installs esbuild, TypeScript and zod as dev dependencies (zod is bundled into the Host entry).
 - A DeepSeek Harness profile that can install local bundles (`web` by default).
 

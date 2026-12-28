@@ -224,7 +224,7 @@ attaches to the layout plugin's shared store handle seated on its `root` slot
 registration (`entry.store` → `create()` / `getSnapshot().layoutInfo.sidebar` /
 `actions.setSidebar` / `subscribe`), retries the attach briefly, and stays inert
 (reports `attached: false`) when the pinned
-`@deepseek-ai/dsh-client-ui-layout@0.3.0-rc.2` seat shape is absent; it
+`@deepseek-ai/dsh-client-ui-layout@0.4.0-rc.1` seat shape is absent; it
 contributes no slot, copy, or settings row. See
 [sidebar-width.md](sidebar-width.md).
 
@@ -349,7 +349,7 @@ for notes to resolve; version prompts still work without them.
 `src/client.js` is loaded by `window.__ModuleLoader__.load`. Its `apply`
 registers slots, context menus, and the plugin settings surface
 through the injected client services (`slots`, `locale`,
-`sidebarRight`, `contextMenus`, `remote`, `remote.agentPresets`, `uiWorkspace`,
+`sidebarRight`, `contextMenus`, `remote`, `remote:agentPresets`, `uiWorkspace`,
 `sessions`).
 
 The client talks to the Host only over the authenticated routes above; it never
@@ -497,12 +497,12 @@ search, drag, and dialog. See [dynamic-workspaces.md](dynamic-workspaces.md).
 
 ### Session panel
 
-Two entries use DSH 0.3.0's native Session panel contract; the plugin adds no
+Two entries use DSH 0.4.0's native Session panel contract; the plugin adds no
 panel chrome of its own.
 
 - **Pending input.** `installPendingActivity` registers one
   `sessionPanelActivities` section (order **150**, between change requests and
-  subagents). Its `observe(sessionId)` reads `uiSession.sessionStatus` and
+  subagents). Its `observe(sessionId)` reads `uiSession:sessionStatus` and
   subscribes to that table and to locale changes; while `pendingInteraction`
   is set it reports a single `attention` item, with question text or the
   approval reason as hover-card detail. The item has no stop or answer action:

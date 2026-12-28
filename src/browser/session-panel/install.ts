@@ -5,7 +5,7 @@
  * a Web composition that includes them this installer does nothing, and the
  * rest of power-suite keeps working. The activity is reported once per Session
  * observed by a mounted panel, and its snapshot follows
- * `uiSession.sessionStatus`.
+ * `uiSession:sessionStatus`.
  *
  * @module
  */
@@ -17,7 +17,7 @@ import {
   type PendingActivityTranslate
 } from './pending.ts'
 
-/** One observable Session status table (`uiSession.sessionStatus`). */
+/** One observable Session status table (`uiSession:sessionStatus`). */
 export interface PendingStatusSource {
   getSnapshot(): ReadonlyMap<string, unknown>
   subscribe(listener: () => void): () => void
@@ -118,7 +118,7 @@ export function installPendingActivity(ctx: PendingInputContext): void {
   ctx.effect(() => ctx.locale.register(PENDING_NS, { en: PENDING_EN, zh: PENDING_ZH }), 'power-suite: pending-input dictionaries')
   const t = ctx.locale.bind(PENDING_NS)
   try {
-    ctx.inject(['sessionPanelActivities', 'uiSession', 'uiSession.sessionStatus'], (scope) => {
+    ctx.inject(['sessionPanelActivities', 'uiSession', 'uiSession:sessionStatus'], (scope) => {
       const injection = scope as PendingInjectionScope | undefined
       if (injection === undefined || typeof injection.get !== 'function' || typeof injection.effect !== 'function') return
       const activities = injection.get('sessionPanelActivities') as PendingActivitiesService | undefined

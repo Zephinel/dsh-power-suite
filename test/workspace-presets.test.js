@@ -14,6 +14,11 @@ import {
   storePath,
   withPreset
 } from '../src/features/workspace-presets/store.ts'
+import {
+  applyWorkspaceDefault,
+  installWorkspacePresets,
+  resolveWorkspaceForSession
+} from '../src/features/workspace-presets/host.ts'
 
 test('missing, malformed, or wrong-version state reads as empty', () => {
   assert.deepEqual(parseState(''), emptyState())
@@ -98,4 +103,215 @@ test('a corrupt file starts empty instead of failing', async (t) => {
   const store = createPresetStore(home)
   assert.equal(await store.get('w1'), null)
   assert.equal(await store.set('w1', 'creator'), 'creator')
+})
+
+/** Temporary DSH_HOME for the installer tests that construct their own store. */
+async function withPresetHome(t) {
+  const previousHome = process.env.DSH_HOME
+  const home = await mkdtemp(path.join(os.tmpdir(), 'power-suite-presets-'))
+  process.env.DSH_HOME = home
+  t.after(async () => {
+    if (previousHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousHome
+    await rm(home, { recursive: true, force: true })
+  })
+  return { home, store: createPresetStore(home) }
+}
+
+/** Minimal installer context capturing the agent/created handler and disposers. */
+function installerHarness({ membership, selected, live, agents }) {
+  const handlers = new Map()
+  const cleanups = []
+  const ctx = {
+    effect: callback => {
+      const cleanup = callback()
+      if (typeof cleanup === 'function') cleanups.push(cleanup)
+    },
+    on: (event, handler) => { handlers.set(event, handler) },
+    connection: { fetch: { register: () => () => {} } },
+    agents: {
+      get: id => agents.get.get(id),
+      turnBoundaryOf: () => ({ lastTurn: live.lastTurn })
+    },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (agent, target) => {
+        selected.push([agent, target])
+        return target
+      }
+    },
+    workspaceRegistry: {
+      get: () => ({}),
+      resolveBySession: id => membership.map.get(id)
+    },
+    get: () => undefined
+  }
+  return {
+    ctx,
+    handlers,
+    dispose: () => {
+      for (const cleanup of cleanups.reverse()) cleanup()
+      cleanups.length = 0
+    }
+  }
+}
+
+test('workspace membership is the only preset target', async () => {
+  const memberWorkspace = { id: 'workspace-member' }
+  const registry = {
+    resolveBySession: id => id === 'session-1' ? memberWorkspace : undefined
+  }
+  assert.equal(await resolveWorkspaceForSession(registry, 'session-1'), memberWorkspace)
+  assert.equal(await resolveWorkspaceForSession(registry, 'session-2'), undefined)
+})
+
+test('applies the preset of the Workspace that accounts the Session', async (t) => {
+  const { store } = await withPresetHome(t)
+  await store.set('workspace-member', 'creator')
+  const selected = []
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const ctx = {
+    agents: { get: () => agent, turnBoundaryOf: () => ({ lastTurn: 0 }) },
+    workspaceRegistry: {
+      resolveBySession: id => id === 'session-1' ? { id: 'workspace-member' } : undefined
+    },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (agent, target) => {
+        selected.push([agent, target])
+        return target
+      }
+    }
+  }
+  await applyWorkspaceDefault(ctx, store, agent)
+  assert.deepEqual(selected, [[agent, 'creator']])
+})
+
+test('an ungrouped Session is never assigned from a directory match', async (t) => {
+  const { store } = await withPresetHome(t)
+  await store.set('workspace-dir', 'creator')
+  const selected = []
+  const agent = { session: { id: 'session-ungrouped', header: { cwd: '/shared' } } }
+  const ctx = {
+    agents: { get: () => agent, turnBoundaryOf: () => ({ lastTurn: 0 }) },
+    workspaceRegistry: {
+      resolveBySession: () => undefined,
+      findByMainDirectory: async () => [{ id: 'workspace-dir' }]
+    },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (agent, target) => {
+        selected.push([agent, target])
+        return target
+      }
+    }
+  }
+  assert.equal(await applyWorkspaceDefault(ctx, store, agent), false)
+  assert.deepEqual(selected, [])
+})
+
+test('a turn that starts while the lookup is pending wins over the default', async (t) => {
+  const { store } = await withPresetHome(t)
+  await store.set('workspace-member', 'creator')
+  const selected = []
+  let checks = 0
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const ctx = {
+    agents: {
+      get: () => agent,
+      turnBoundaryOf: () => ({ lastTurn: checks++ === 0 ? 0 : 1 })
+    },
+    workspaceRegistry: {
+      resolveBySession: () => ({ id: 'workspace-member' })
+    },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (targetAgent, target) => {
+        selected.push([targetAgent, target])
+        return target
+      }
+    }
+  }
+  await applyWorkspaceDefault(ctx, store, agent)
+  assert.deepEqual(selected, [])
+})
+
+test('a replaced Agent is never selected', async (t) => {
+  const { store } = await withPresetHome(t)
+  await store.set('workspace-member', 'creator')
+  const selected = []
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const replacement = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const ctx = {
+    agents: { get: () => replacement, turnBoundaryOf: () => ({ lastTurn: 0 }) },
+    workspaceRegistry: { resolveBySession: () => ({ id: 'workspace-member' }) },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (targetAgent, target) => {
+        selected.push([targetAgent, target])
+        return target
+      }
+    }
+  }
+  await applyWorkspaceDefault(ctx, store, agent)
+  assert.deepEqual(selected, [])
+})
+
+test('an inactive apply guard skips selection', async (t) => {
+  const { store } = await withPresetHome(t)
+  await store.set('workspace-member', 'creator')
+  const selected = []
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const ctx = {
+    agents: { get: () => agent, turnBoundaryOf: () => ({ lastTurn: 0 }) },
+    workspaceRegistry: { resolveBySession: () => ({ id: 'workspace-member' }) },
+    agentPresets: {
+      presetForSession: () => 'standard',
+      defaultId: 'standard',
+      select: async (targetAgent, target) => {
+        selected.push([targetAgent, target])
+        return target
+      }
+    }
+  }
+  await applyWorkspaceDefault(ctx, store, agent, () => false)
+  assert.deepEqual(selected, [])
+})
+
+test('the installer applies a default when membership is already recorded', async (t) => {
+  await withPresetHome(t)
+  await createPresetStore(process.env.DSH_HOME).set('workspace-member', 'creator')
+  const membership = { map: new Map([['session-1', { id: 'workspace-member' }]]) }
+  const selected = []
+  const live = { lastTurn: 0 }
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const agents = { get: new Map([['session-1', agent]]) }
+  const harness = installerHarness({ membership, selected, live, agents })
+  installWorkspacePresets(harness.ctx)
+  t.after(() => harness.dispose())
+  await harness.handlers.get('agent/created')({ agent })
+  assert.deepEqual(selected, [[agent, 'creator']])
+})
+
+test('the installer leaves an unconfirmed Session untouched without retrying', async (t) => {
+  await withPresetHome(t)
+  await createPresetStore(process.env.DSH_HOME).set('workspace-member', 'creator')
+  const membership = { map: new Map() }
+  const selected = []
+  const live = { lastTurn: 0 }
+  const agent = { session: { id: 'session-1', header: { cwd: '/shared' } } }
+  const agents = { get: new Map([['session-1', agent]]) }
+  const harness = installerHarness({ membership, selected, live, agents })
+  installWorkspacePresets(harness.ctx)
+  t.after(() => harness.dispose())
+  await harness.handlers.get('agent/created')({ agent })
+  assert.deepEqual(selected, [])
+  membership.map.set('session-1', { id: 'workspace-member' })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.deepEqual(selected, [])
 })

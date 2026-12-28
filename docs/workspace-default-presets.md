@@ -21,14 +21,26 @@ cannot compose a Session (a broken declaration) are listed but disabled.
   Workspace picker. The browser names the Workspace preset on the create
   request, so the Session header records it as the creation fact and a reused
   blank keeps it instead of resetting to the global default.
-- A Session created by a path that does not name a preset — an API or headless
-  caller, for example — gets the choice from the Host while the new Agent is
-  created, before its first turn. The Session log records the change as an
-  `agent-preset/selected` event.
-- An explicit preset request wins. The Creator entry, or any flow that asks for
-  a preset before creating the Session, passes through untouched.
-- Existing Sessions are never changed, and switching the preset from the
-  Session chip keeps working: the feature never rewrites a chip choice.
+- The Host-side path is **best-effort**: for a Session created by a path that
+  does not name a preset, the Host applies the choice only when the Session's
+  Workspace membership is already recorded when `agent/created` fires (for
+  example a re-announced blank member) and before its first turn. DSH 0.4
+  attaches a newly created Session to its Workspace after `agent/created`, so
+  an API or headless caller that omits `agentPreset` gets no Host-side
+  Workspace default; it must pass `agentPreset` on creation (or go through a
+  browser entry point) to guarantee one. The Host never guesses from a
+  directory and keeps no delayed retry.
+- Browser flows pass an explicit preset on the create request and pass through
+  untouched. The Host best-effort path only reads the recorded composition, so
+  a reused or restored blank whose recorded preset equals the deployment
+  default can still be switched by a Workspace override (the same
+  global-default heuristic as before). A Session composed under another preset
+  (Creator mode, for example) is left alone.
+- Sessions that have already started a turn are never changed, and switching
+  the preset from the Session chip keeps working: the feature never rewrites a
+  chip choice. A pre-existing blank with a non-default recorded preset is also
+  left alone; the best-effort caveat above applies only to a recorded preset
+  equal to the deployment default.
 - A Workspace without an override follows the global default; changing the
   global default later also changes where that Workspace points.
 
@@ -70,11 +82,14 @@ them.
   Session that already exists: the next New Session request names the new
   preset, skips a blank listing another preset, and creates a fresh blank
   instead. That earlier draft is left as it was.
-- **Global-default fallback heuristic.** The creation-time Host application
-  only replaces a Session that runs the deployment's current default; a Session
-  composed under any other preset is treated as an explicit request and left
-  alone. DSH creation routes through the explicit request, so it does not
-  depend on this heuristic.
+- **Host best-effort boundary.** The Host application only runs when Workspace
+  membership is already recorded at `agent/created`; it does not wait for or
+  predict a later attachment. It also only replaces a Session that runs the
+  deployment's current default; a Session composed under any other preset is
+  treated as an explicit request and left alone. Browser creation routes name
+  the preset explicitly, so they do not depend on this boundary. Because the
+  Host sees only the recorded composition, a reused/restored blank recording
+  the global default can still be adjusted by a Workspace override.
 - **One override per Workspace.** There is no per-directory or per-pattern
   rule, and subagent Sessions inherit their parent's composition rather than a
   Workspace default.
@@ -82,5 +97,5 @@ them.
   does not synchronize between Hosts sharing session storage.
 - **Web entry-point patch point.** The browser routing adjusts
   `ctx.uiWorkspace.openWorkspace` / `connectWorkspace`; a composition without
-  those methods falls back to the Host-side creation-time application and its
-  heuristic.
+  those methods falls back to the Host-side best-effort application described
+  above.

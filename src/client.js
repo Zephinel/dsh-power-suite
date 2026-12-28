@@ -503,7 +503,7 @@ window.__ModuleLoader__.load({
     //#endregion
 
     return {
-      inject: ['slots', 'locale', 'sidebarRight', 'contextMenus', 'remote', 'remote.agentPresets', 'uiWorkspace', 'sessions'],
+      inject: ['slots', 'locale', 'sidebarRight', 'contextMenus', 'remote', 'remote:agentPresets', 'uiWorkspace', 'sessions'],
       apply
     }
   }

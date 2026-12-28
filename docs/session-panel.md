@@ -13,7 +13,7 @@ before subagents at 200) while the current Session has a request waiting for the
 user.
 
 - The data comes from the client's own `SessionStatus.pendingInteraction`
-  (`uiSession.sessionStatus`): the effective pending question, plan review,
+  (`uiSession:sessionStatus`): the effective pending question, plan review,
   approval, or another domain's request. The plugin does not read Session events
   or invent a second queue.
 - The item is `attention`, so the panel sorts it above running and finished
@@ -59,7 +59,7 @@ styled with the panel's own row contract (`[data-session-panel-row]`,
 
 ## Requirements
 
-Both entries rely on DSH **0.3.0** Session-panel surfaces
+Both entries rely on DSH **0.4.0** Session-panel surfaces
 (`conversation.session.panel.environment.row`, the `sessionPanelActivities`
-service) and on `uiSession.sessionStatus`; DSH Web 0.3.0 ships them by default.
+service) and on `uiSession:sessionStatus`; DSH Web 0.4.0 ships them by default.
 Neither entry changes Host state, and neither needs a new setting.

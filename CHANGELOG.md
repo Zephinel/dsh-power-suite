@@ -6,6 +6,10 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **DSH 0.4.0 compatibility.** Workspace default preset routing now resolves a Session only through confirmed Workspace membership (`ctx.workspaceRegistry.resolveBySession()`); directory guessing and delayed retries are gone, so an ungrouped Session is never assigned a Workspace default and browser-created Sessions keep the explicit preset path. Host-side application is best-effort when membership is already recorded at `agent/created`. The associated service keys in client inject declarations use `remote:agentPresets` and `uiSession:sessionStatus` (the previous dotted keys were only silently normalized by 0.4), and `engines.dsh` now requires `^0.4.0-rc.1`. Gate: Node **453/453** (37 files); `npm run check` passes (104 TypeScript modules, 30 Markdown files, pack 85 entries); build index.js 835.3 kB, client.js 955.4 kB.
+
 ## [0.2.3] - 2026-12-17
 
 ### Added
