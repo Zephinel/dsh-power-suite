@@ -45,6 +45,7 @@ export interface SettingsStore {
   current(): Settings
   isApplePlatform(): boolean
   matchesHistoryModifier(event: HistoryModifierEvent, mode: string): boolean
+  modifierText(t: SettingsTranslate, mode: string): string
   shortcutText(t: SettingsTranslate, mode: string): string
 }
 
@@ -225,7 +226,7 @@ export function createSettingsStore(deps: SettingsStoreDeps): SettingsStore {
       case 'alt':
         return t(isApplePlatform() ? 'shortcut.alt.mac' : 'shortcut.alt.other')
       case 'ctrl':
-        return t('shortcut.ctrl')
+        return t(isApplePlatform() ? 'shortcut.ctrl.mac' : 'shortcut.ctrl.other')
       case 'shift':
         return t(isApplePlatform() ? 'shortcut.shift.mac' : 'shortcut.shift.other')
       default:
@@ -233,5 +234,26 @@ export function createSettingsStore(deps: SettingsStoreDeps): SettingsStore {
     }
   }
 
-  return { snapshot, subscribe, load, save, current, isApplePlatform, matchesHistoryModifier, shortcutText }
+  /**
+   * One modifier mode's option label for the current platform.
+   * @param t - namespace-bound translate.
+   * @param mode - modifier mode.
+   * @returns the platform-specific label.
+   */
+  function modifierText(t: SettingsTranslate, mode: string): string {
+    switch (mode) {
+      case 'primary':
+        return t(isApplePlatform() ? 'modifier.primary.mac' : 'modifier.primary.other')
+      case 'alt':
+        return t(isApplePlatform() ? 'modifier.alt.mac' : 'modifier.alt.other')
+      case 'ctrl':
+        return t(isApplePlatform() ? 'modifier.ctrl.mac' : 'modifier.ctrl.other')
+      case 'shift':
+        return t(isApplePlatform() ? 'modifier.shift.mac' : 'modifier.shift.other')
+      default:
+        return t('modifier.off')
+    }
+  }
+
+  return { snapshot, subscribe, load, save, current, isApplePlatform, matchesHistoryModifier, modifierText, shortcutText }
 }

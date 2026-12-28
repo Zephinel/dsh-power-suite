@@ -56,7 +56,7 @@ Read more: [Session artifacts](https://github.com/Zephinel/dsh-power-suite/blob/
 The composer keeps the work around the prompt: what you asked before, what you attached, and turns that did not finish.
 
 
-- **Prompt history.** Modifier + ↑/↓ recalls earlier prompts in this Session while plain arrows stay native. The prompt-history rail shares the native turn-rail column (the left edge in the current Web shell) and lists sent prompts oldest-first with timestamps, hover preview, inline search and click-to-copy.
+- **Prompt history.** Modifier + ↑/↓ recalls earlier prompts in this Session while plain arrows stay native. The prompt-history rail shares the native turn-rail column (the left edge in the current Web shell) and lists sent prompts oldest-first with timestamps, hover preview, inline search (current Session by default, or all Sessions with its checkbox) and click-to-copy.
 - **Draft attachments & multi-image gallery.** Pasted, dropped or picked files survive Session switches for the page lifetime; clicking any thumbnail when two or more images are attached opens a continuous `N / M` viewer with arrow/wheel navigation and focus return (single images keep the native lightbox).
 
 ![The composer image gallery over a demo DSH session: a 1 / 2 counter at the top, next/close controls at the right and the first pasted screenshot filling the viewer](assets/readme-composer-gallery.webp)

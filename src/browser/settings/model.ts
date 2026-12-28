@@ -14,6 +14,7 @@ import {
   PROMPT_HISTORY_MODIFIER_FIELD,
   RECENT_SESSION_FIELD,
   RECENT_SESSION_MINUTES,
+  type PromptHistoryModifier,
   type Settings
 } from '../../shared/protocol.ts'
 
@@ -48,4 +49,27 @@ export function mergeSettingsPayload(payload: unknown): Settings {
     ? (payload as Record<string, unknown>).settings
     : undefined
   return { ...DEFAULT_SETTINGS, ...knownSettings(raw) }
+}
+
+/**
+ * Modifier choices that make sense on one platform.
+ *
+ * On Apple platforms Control is a distinct key from Command, so the explicit
+ * Control option is shown. On other platforms the primary option already is
+ * Ctrl, so a second Ctrl option is omitted.
+ * @param apple - whether the browser runs on an Apple platform.
+ * @returns the visible modifier modes in display order.
+ */
+export function visibleHistoryModifiers(apple: boolean): readonly PromptHistoryModifier[] {
+  return apple ? PROMPT_HISTORY_MODIFIERS : PROMPT_HISTORY_MODIFIERS.filter((mode) => mode !== 'ctrl')
+}
+
+/**
+ * The visible radio that represents a stored modifier on one platform.
+ * @param current - stored modifier mode.
+ * @param apple - whether the browser runs on an Apple platform.
+ * @returns the mode whose radio should appear selected.
+ */
+export function selectedHistoryModifier(current: PromptHistoryModifier, apple: boolean): PromptHistoryModifier {
+  return !apple && current === 'ctrl' ? 'primary' : current
 }

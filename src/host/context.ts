@@ -73,6 +73,45 @@ export interface SessionQueryService {
   listSessions(): Promise<unknown[]>
 }
 
+/** One highlighted excerpt returned by the Session search service. */
+export interface SessionSearchMatch {
+  readonly field: string
+  readonly seq?: number | null
+  readonly time?: number
+  readonly snippet: string
+  readonly highlights: readonly { readonly start: number, readonly end: number }[]
+}
+
+/** One Session hit returned by the Session search service. */
+export interface SessionSearchSessionHit {
+  readonly sessionId: string
+  readonly title?: string
+  readonly match: SessionSearchMatch
+}
+
+/** Result collected by the Session search service. */
+export interface SessionSearchResult {
+  readonly items: readonly SessionSearchSessionHit[]
+  readonly hasMore: boolean
+  readonly complete: boolean
+}
+
+/** Current availability and field support of the Session search service. */
+export interface SessionSearchCapabilities {
+  readonly enabled: boolean
+  readonly indexedFields: readonly string[]
+  readonly maxLimit: number
+}
+
+/** The subset of the Session search service the prompt-history search route uses. */
+export interface SessionSearchService {
+  capabilities(): SessionSearchCapabilities
+  search(
+    query: { readonly query: string, readonly fields?: readonly string[] },
+    options?: { readonly signal?: AbortSignal }
+  ): Promise<SessionSearchResult>
+}
+
 /** The subset of the Workspace registry the suite uses. */
 export interface WorkspaceRegistryService {
   get(id: string): unknown

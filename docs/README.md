@@ -23,7 +23,7 @@ pages go deeper. They ship with the npm package.
 - [Session panel](session-panel.md) — the Environment Artifacts shortcut and the
   pending-input attention section.
 - [Prompt history](prompt-history.md) — modifier + arrows recall, the history
-  rail, preview, search and copy.
+  rail, preview, cross-Session search and copy.
 - [Draft attachments](draft-attachments.md) — attachment memory across Session
   switches.
 - [Interrupted sessions](interrupted-sessions.md) — marks, Continue and the

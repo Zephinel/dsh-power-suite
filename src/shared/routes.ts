@@ -19,6 +19,7 @@ export const ROUTES = {
   workspacePresetsGet: '/api/workspace-presets.get',
   workspacePresetsSet: '/api/workspace-presets.set',
   promptHistoryList: '/api/prompt-history.list',
+  promptHistorySearch: '/api/prompt-history.search',
   interrupted: '/api/power-suite.interrupted',
   interruptedEvents: '/api/power-suite.interrupted-events',
   continue: '/api/power-suite.continue',

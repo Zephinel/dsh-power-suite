@@ -14,6 +14,7 @@
  */
 
 import { type HostContext } from '../../host/context.ts'
+import type { MessageSourceMap } from '@deepseek-ai/dsh-llm/types'
 import { randomUUID } from 'node:crypto'
 import { errorCode, errorMessage } from '../../host/errors.ts'
 
@@ -156,16 +157,17 @@ async function handleContinue(
     if (state.interrupted !== true) {
       return sendError(409, 'session-not-interrupted', 'The Session does not need continuation')
     }
+    const source: MessageSourceMap['power-suite-continue'] = {
+      kind: 'power-suite-continue',
+      form: 'notice',
+      summary: summary.length > 0 ? summary.slice(0, 120) : 'Continue interrupted task'
+    }
     await controller.commands.prompt({
       requestId: randomUUID(),
       sessionId,
       mode: 'queue',
       content: [{ type: 'text', text: prompt }]
-    }, {
-      kind: 'power-suite-continue',
-      form: 'notice',
-      summary: summary.length > 0 ? summary.slice(0, 120) : 'Continue interrupted task'
-    })
+    }, source)
   } catch (error: unknown) {
     const code = errorCode(error)
     if (code === 'session/not-found' || code === 'SESSION_QUERY_SESSION_NOT_FOUND') {

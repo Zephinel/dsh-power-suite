@@ -4,7 +4,7 @@ The suite is one DSH bundle with two halves that share no runtime code. The
 checkout keeps both halves in `src/`; `npm run build` bundles them into the
 gitignored `lib/index.js` (Host ESM) and `lib/client.js` (browser entry: ESM
 source plus `src/browser/` modules, bundled to a classic script), which are the
-entries the published package exports. `src/shared/routes.ts` owns the 15 API paths and `src/shared/protocol.ts` owns the
+entries the published package exports. `src/shared/routes.ts` owns the 16 API paths and `src/shared/protocol.ts` owns the
 settings enums/defaults, re-exported by the Host modules and imported by the
 browser half.
 Browser-side pure models live under
@@ -27,6 +27,7 @@ src/index.ts            Host entry (Node)
 ├─ features/workspace-presets/host.ts   GET  /api/workspace-presets.get
 │                                        POST /api/workspace-presets.set
 ├─ features/prompt-history/host.ts      GET  /api/prompt-history.list
+│                                        GET  /api/prompt-history.search
 ├─ features/interrupted-sessions/host.ts GET  /api/power-suite.interrupted
 │                                        GET  /api/power-suite.interrupted-events (SSE)
 │                                        POST /api/power-suite.continue
@@ -41,7 +42,7 @@ src/index.ts            Host entry (Node)
 src/client.js           Browser entry (DSH module loader)
 ├─ Artifacts panel (Files-pane in-place overlay: generated + provided rows, thumbnails, source filter)
 ├─ Workspace preset context-menu submenu
-├─ Composer prompt-history keys + turn-rail history rail
+├─ Composer prompt-history keys + turn-rail history rail + cross-Session search
 ├─ Draft attachment memory seat (invisible)
 ├─ Composer image gallery (continuous N/M viewer for ≥2 pasted composer screenshots)
 ├─ Dynamic Workspaces buckets + running & recent card (pin, row menu via the native shared popup, pending-interaction flags)
@@ -290,6 +291,18 @@ from earlier pages are recallable. `GET /api/prompt-history.list` folds human
 500. `at` is the event's epoch-millisecond time, or `null` when the recorded
 event has no usable time; a Host that predates timestamps omits the field, and
 the browser tolerates both shapes.
+
+`GET /api/prompt-history.search?query=<text>` searches human prompts across
+every stored Session through the optional `ctx.get('sessionSearch')` service.
+It sends `{ query, fields: ['prompt'] }` and keeps only `prompt`-field hits,
+returning `{ available, items: [{ sessionId, title?, snippet, highlights, seq?,
+time? }], hasMore, complete }`. No service or a disabled provider answers
+`available: false`; the module does not add `sessionSearch` to the Host
+`inject` list, so the suite still loads in compositions without a Session
+search provider. The handler documents the `400 bad-request`,
+`503 search-unavailable`, `500 search-failed`, and `499 aborted` outcomes.
+Highlights are passed through as half-open UTF-16 intervals; `seq` and `time`
+are the matched prompt event's positions when the provider supplies them.
 
 ### Workspace presets and settings
 
@@ -553,6 +566,16 @@ composer focus, with no confirmation chip, icon, or animation.
 Registration id
 `power-suite.prompt-history-preview`, order 100, locale namespace
 `powerSuitePromptHistoryPreview`.
+
+Cross-Session prompt search lives in the prompt-history search card's
+**Search all sessions** checkbox (off by default). The card calls
+`src/browser/prompt-history/cross-session.ts`: `searchPromptHistory` fetches
+the Host route and normalizes the response, and `highlightPromptSnippet`
+splits each excerpt around clamped, merged highlight spans. The card keeps
+local current-Session filtering while the checkbox is off and shows debounced
+Host results below the field when it is on. Selecting a result opens the
+Session through `uiWorkspace.openSession`. Requests debounce for 200 ms and
+abort when the query changes or the search closes.
 
 ### Draft attachment memory
 

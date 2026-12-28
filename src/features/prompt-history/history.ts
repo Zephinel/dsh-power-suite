@@ -15,6 +15,9 @@ import { ROUTES } from '../../shared/routes.ts'
 /** Authenticated exact route serving one Session's sent-prompt history. */
 export const PROMPT_HISTORY_ROUTE = ROUTES.promptHistoryList
 
+/** Authenticated route searching user prompts across every stored Session. */
+export const PROMPT_HISTORY_SEARCH_ROUTE = ROUTES.promptHistorySearch
+
 /** Most recent prompts one response carries. */
 export const MAX_PROMPTS = 500
 

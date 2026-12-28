@@ -374,8 +374,9 @@
   plugin/Host code is reloaded (a normal Host restart also reloads it); against
   an older Host the rail hides mark times and hover timestamps but keeps
   working.
-- **Search filters what was served.** The inline search matches only the newest
-  500 prompts the Host returned for the Session.
+- **Default search filters what was served.** The unchecked prompt-history
+  search matches only the newest 500 prompts the Host returned for the current
+  Session; the all-Sessions mode uses the Session search index instead.
 - **Refresh points.** The rail refetches on a Session switch and when a turn
   finishes; a prompt sent from another device while this page is idle appears
   after the next send, turn completion, or page reload.
@@ -405,8 +406,13 @@
   is clamped above the composer. Opening the search never moves the button. There is no close (x)
   button: a blank pointer press outside the card or Escape closes it and clears
   the filter (Escape returns focus to the magnifier).
-- **Current Session only.** The rail does not cross Sessions or Workspaces;
-  there is no global prompt history.
+- **Cross-Session search needs an enabled Session search provider.** Keyboard
+  recall and the unchecked search card stay in the current Session. The
+  **Search all sessions** checkbox calls the Host route over
+  `ctx.sessionSearch`; without a mounted, enabled provider the search card
+  reports that search is unavailable. Results carry one
+  representative prompt hit per Session, bounded by the provider's limit, and
+  can be incomplete while the search index is still building.
 
 ## Draft attachments
 

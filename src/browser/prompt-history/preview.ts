@@ -16,6 +16,17 @@
  */
 
 import type { ReactElement } from 'react'
+import {
+  failedPromptHistorySearch,
+  highlightPromptSnippet,
+  idlePromptHistorySearch,
+  loadingPromptHistorySearch,
+  promptHistorySearchRequest,
+  searchPromptHistory,
+  settledPromptHistorySearch,
+  visiblePromptHistorySearch
+} from './cross-session.ts'
+import type { PromptHistorySearchHit, PromptHistorySearchState } from './cross-session.ts'
 
 /** One Host prompt-history entry. */
 export interface PromptHistoryEntry {
@@ -46,6 +57,7 @@ export interface PromptHistoryPreviewProps {
   sessionId: string
   useInput: PromptHistoryUseInput
   inputActions: PromptHistoryInputActions
+  openSession?: (sessionId: string) => void
   t?: PromptHistoryTranslate
   [key: string]: unknown
 }
@@ -55,6 +67,7 @@ export interface PromptHistoryPreviewDeps {
   React: typeof import('react')
   ReactDOM: typeof import('react-dom')
   RemixGlyph: (path: string, size: number, className?: string) => unknown
+  appUrl: (relative: string) => string
   readPromptHistoryEntries: (sessionId: string) => Promise<PromptHistoryEntry[]>
 }
 
@@ -64,6 +77,9 @@ export interface PromptHistoryPreviewContext {
   locale: {
     bind(namespace: string): PromptHistoryTranslate
     register(namespace: string, dictionaries: { en: Record<string, string>, zh: Record<string, string> }): () => void
+  }
+  uiWorkspace?: {
+    openSession?(sessionId: string): void
   }
   slots: {
     inject(names: string, callback: () => (() => void) | void): () => void
@@ -92,6 +108,9 @@ interface PromptHistorySnapshot {
   status: 'idle' | 'loading' | 'ready'
   prompts: PromptHistoryEntry[]
 }
+
+/** Empty cross-Session search state. */
+const EMPTY_GLOBAL_SEARCH: PromptHistorySearchState = idlePromptHistorySearch()
 
 /** Viewport geometry of the native turn-rail column. */
 interface PromptHistoryLayout {
@@ -151,6 +170,16 @@ export const PROMPT_HISTORY_PREVIEW_EN: Record<string, string> = {
   'search.open': 'Search',
   'search.placeholder': 'Search prompts',
   'search.aria': 'Search prompt history',
+  'search.all': 'Search all sessions',
+  'search.globalHint': 'Type a word to search all sessions',
+  'search.searching': 'Searching…',
+  'search.unavailable': 'Session search is unavailable',
+  'search.failed': 'Search failed',
+  'search.empty': 'No matching prompts in any session',
+  'search.results': 'All sessions: {count} matches',
+  'search.hasMore': 'More matches exist. Refine the search.',
+  'search.incomplete': 'Some history is not indexed yet',
+  'search.untitled': 'Untitled session',
   'list.aria': 'Prompt history',
   'mark.aria': 'Copy prompt #{index}: {text}',
   'empty.filtered': 'No matching prompts',
@@ -160,6 +189,16 @@ export const PROMPT_HISTORY_PREVIEW_ZH: Record<string, string> = {
   'search.open': '搜索',
   'search.placeholder': '搜索历史提示',
   'search.aria': '搜索历史提示',
+  'search.all': '搜索所有会话',
+  'search.globalHint': '输入关键词搜索所有会话',
+  'search.searching': '搜索中…',
+  'search.unavailable': '会话搜索不可用',
+  'search.failed': '搜索失败',
+  'search.empty': '所有会话中都没有匹配的历史提示',
+  'search.results': '所有会话：{count} 个匹配',
+  'search.hasMore': '还有更多匹配，请缩小搜索范围。',
+  'search.incomplete': '部分历史尚未建立索引',
+  'search.untitled': '未命名会话',
   'list.aria': '历史提示',
   'mark.aria': '复制第 {index} 条提示：{text}',
   'empty.filtered': '没有匹配的历史提示',
@@ -219,6 +258,24 @@ const PROMPT_HISTORY_PREVIEW_CSS = `
 .psp-search-input::placeholder{color:var(--dsw-static-neutral-bluish-400,#adb2b8)}
 .psp-search-count{color:var(--dsw-static-neutral-bluish-400,#adb2b8);font-family:inherit;font-size:11px;line-height:15px}
 .psp-search-empty{color:var(--dsw-static-neutral-bluish-400,#adb2b8);font-family:inherit;font-size:11px;line-height:15px}
+.psp-search-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.psp-search-all{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--dsw-static-neutral-bluish-400,#adb2b8);font-size:11px;line-height:16px;cursor:pointer;user-select:none}
+.psp-search-all:hover{color:var(--dsw-static-neutral-bluish-300,#cfd3d6)}
+.psp-search-checkbox{appearance:none;-webkit-appearance:none;position:relative;flex:none;box-sizing:border-box;width:12px;height:12px;margin:0;border:1px solid color-mix(in srgb,var(--dsw-static-neutral-bluish-00,#fff) 32%,transparent);border-radius:50%;corner-shape:round;background:transparent;color:inherit;cursor:pointer;outline:none;transition:border-color .12s ease}
+.psp-search-checkbox:hover{border-color:var(--dsw-static-neutral-bluish-00,#fff)}
+.psp-search-checkbox:checked{border-color:var(--dsw-alias-state-business-primary,#4d6bfe)}
+.psp-search-checkbox::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:4px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-state-business-primary,#4d6bfe);opacity:0;transform:scale(.4);transition:opacity .1s ease,transform .12s ease}
+.psp-search-checkbox:checked::after{opacity:1;transform:scale(1)}
+.psp-search-checkbox:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4d6bfe));outline-offset:2px}
+.psp-search-global{display:flex;flex-direction:column;gap:4px;min-height:0}
+.psp-search-results{display:flex;flex-direction:column;gap:2px;max-height:190px;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}
+.psp-search-result{appearance:none;display:flex;flex-direction:column;gap:1px;box-sizing:border-box;width:100%;padding:6px 8px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.psp-search-result:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.psp-search-result:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
+.psp-search-result-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-static-neutral-bluish-00,#fff);font-size:12px;font-weight:500;line-height:16px}
+.psp-search-result-snippet{color:var(--dsw-static-neutral-bluish-300,#cfd3d6);font-size:11px;line-height:15px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.psp-search-hit{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#ffb020) 26%,transparent);color:inherit;border-radius:2px}
+.psp-search-note{color:var(--dsw-static-neutral-bluish-400,#adb2b8);font-size:11px;line-height:15px}
 .psp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;pointer-events:none}
 @media (prefers-reduced-motion:no-preference){.psp-rail-card{animation:psp-rail-card-in .12s ease-out}}
 @media (prefers-reduced-motion:reduce){.psp-mark::before{transition:none}}
@@ -232,7 +289,7 @@ const PROMPT_HISTORY_PREVIEW_CSS = `
  * @returns the dock seat and its registration.
  */
 export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): PromptHistoryPreviewInstaller {
-  const { React, ReactDOM, RemixGlyph, readPromptHistoryEntries } = deps
+  const { React, ReactDOM, RemixGlyph, appUrl, readPromptHistoryEntries } = deps
 
   /**
    * Focus the Lexical editor of the Conversation that owns `sessionId`.
@@ -403,12 +460,14 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
    * @returns a document-body portal, or nothing.
    */
   function PromptHistoryPreview(props: PromptHistoryPreviewProps): ReactElement | null {
-    const { sessionId, useInput, inputActions } = props
+    const { sessionId, useInput, inputActions, openSession } = props
     const t: PromptHistoryTranslate = typeof props.t === 'function' ? props.t : (key) => key
     const phase = useInput((state) => state.phase)
     const [snapshot, setSnapshot] = React.useState<PromptHistorySnapshot>({ sessionId: null, status: 'idle', prompts: [] })
     const [query, setQuery] = React.useState('')
     const [searchOpen, setSearchOpen] = React.useState(false)
+    const [allSessions, setAllSessions] = React.useState(false)
+    const [globalSearch, setGlobalSearch] = React.useState<PromptHistorySearchState>(EMPTY_GLOBAL_SEARCH)
     const [reloadKey, setReloadKey] = React.useState(0)
     const [preview, setPreview] = React.useState<PromptHistoryPreviewCard | null>(null)
     const [layout, setLayout] = React.useState<PromptHistoryLayout | null>(null)
@@ -421,6 +480,7 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     const previewTimer = React.useRef<number | null>(null)
 
     const prompts = snapshot.sessionId === sessionId && snapshot.status === 'ready' ? snapshot.prompts : []
+    const searchText = query.trim()
 
     // Render the rail inside the native turn-rail frame instead of computing
     // its viewport box ourselves: the shell already keeps that column fixed,
@@ -477,8 +537,38 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     React.useEffect(() => {
       setQuery('')
       setSearchOpen(false)
+      setAllSessions(false)
+      setGlobalSearch(EMPTY_GLOBAL_SEARCH)
       setPreview(null)
     }, [sessionId])
+
+    // Cross-Session search debounces keystrokes and aborts a superseded request.
+    // Off keeps the card's original current-Session filtering untouched.
+    React.useEffect(() => {
+      const requestQuery = promptHistorySearchRequest(searchOpen, allSessions, query)
+      if (requestQuery === null) {
+        setGlobalSearch(EMPTY_GLOBAL_SEARCH)
+        return undefined
+      }
+      const controller = new AbortController()
+      // Drop the previous query's hits before waiting for the debounce. A
+      // result is only rendered when its state query matches the live query.
+      setGlobalSearch(loadingPromptHistorySearch(requestQuery))
+      const timer = window.setTimeout(() => {
+        searchPromptHistory(appUrl, requestQuery, controller.signal).then((result) => {
+          if (controller.signal.aborted) return
+          setGlobalSearch(settledPromptHistorySearch(requestQuery, result))
+        }).catch(() => {
+          if (!controller.signal.aborted) {
+            setGlobalSearch(failedPromptHistorySearch(requestQuery))
+          }
+        })
+      }, 200)
+      return () => {
+        window.clearTimeout(timer)
+        controller.abort()
+      }
+    }, [searchOpen, allSessions, query, searchText])
 
     // The newest prompt now sits at the rail's foot: keep it in view when the
     // list first loads or grows, without fighting a reader who scrolled up.
@@ -573,6 +663,8 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
         if (toggle !== null && toggle.contains(target)) return
         if (target instanceof Element && target.closest('[data-psp-mark]') !== null) return
         setQuery('')
+        setAllSessions(false)
+        setGlobalSearch(EMPTY_GLOBAL_SEARCH)
         setSearchOpen(false)
       }
       document.addEventListener('pointerdown', onPointerDown, true)
@@ -607,9 +699,11 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
     }, [layout, prompts.length, query])
 
     // The search card never moves the rail: it hangs below the fixed toggle
-    // when there is room, otherwise it flips to the toggle's left and is
-    // clamped above the composer. Re-anchored on resize/filter changes.
-    React.useEffect(() => {
+    // when the measured card fits, otherwise it flips to the side facing the
+    // transcript and is clamped above the composer. Re-anchored on resize,
+    // query and result changes, so a loading card and a full result list use
+    // their real heights instead of a fixed guess.
+    React.useLayoutEffect(() => {
       if (!searchOpen) {
         setSearchAnchor(null)
         return undefined
@@ -622,19 +716,25 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
           const toggle = toggleRef.current
           if (toggle === null) return
           const rect = toggle.getBoundingClientRect()
-          const estimate = 84
+          const measured = searchCardRef.current === null ? 0 : searchCardRef.current.getBoundingClientRect().height
+          const visibleSearch = visiblePromptHistorySearch(globalSearch, searchText)
+          const fallback = allSessions && searchText.length > 0
+            ? (visibleSearch.status === 'ready' && visibleSearch.items.length > 0 ? 330 : 120)
+            : 84
+          const cardHeight = measured > 0 ? measured : fallback
           const composerTop = layout === null ? window.innerHeight : layout.composerTop
           const side = layout === null ? 'right' : layout.side
+          const belowTop = Math.round(rect.bottom + 6)
           let next: PromptHistorySearchAnchor
-          if (composerTop - rect.bottom - 8 >= estimate) {
+          if (composerTop - 8 - belowTop >= cardHeight) {
             next = {
               mode: 'below',
-              top: Math.round(rect.bottom + 6),
+              top: belowTop,
               left: side === 'left' ? Math.round(rect.left) : null,
               right: side === 'left' ? null : (layout === null ? 12 : layout.right)
             }
           } else {
-            const top = Math.round(Math.max(8, Math.min(rect.top + rect.height / 2 - estimate / 2, composerTop - 8 - estimate)))
+            const top = Math.round(Math.max(8, Math.min(rect.top + rect.height / 2 - cardHeight / 2, composerTop - 8 - cardHeight)))
             // Flip toward the transcript: left of a right-edge rail, right of a left-edge rail.
             next = side === 'left'
               ? { mode: 'right', top, left: Math.round(rect.right + 8), right: null }
@@ -646,13 +746,14 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
       place()
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
       if (observer !== null && toggleRef.current !== null) observer.observe(toggleRef.current)
+      if (observer !== null && searchCardRef.current !== null) observer.observe(searchCardRef.current)
       window.addEventListener('resize', place)
       return () => {
         if (frame !== 0) window.cancelAnimationFrame(frame)
         if (observer !== null) observer.disconnect()
         window.removeEventListener('resize', place)
       }
-    }, [searchOpen, layout, query, prompts.length])
+    }, [searchOpen, layout, query, prompts.length, allSessions, globalSearch, searchAnchor])
 
     /**
      * Put one prompt into the composer draft.
@@ -718,6 +819,21 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
       }
     }
 
+    /**
+     * Open one cross-Session hit in its Session and close the search card.
+     * @param hit - selected search hit.
+     * @returns void
+     */
+    function openHit(hit: PromptHistorySearchHit): void {
+      if (typeof openSession !== 'function') return
+      setPreview(null)
+      setQuery('')
+      setAllSessions(false)
+      setGlobalSearch(EMPTY_GLOBAL_SEARCH)
+      setSearchOpen(false)
+      openSession(hit.sessionId)
+    }
+
     if (prompts.length === 0 || frame === null) return null
 
     const needle = query.trim().toLowerCase()
@@ -781,6 +897,8 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
         setPreview(null)
         if (searchOpen) {
           setQuery('')
+          setAllSessions(false)
+          setGlobalSearch(EMPTY_GLOBAL_SEARCH)
           setSearchOpen(false)
           return
         }
@@ -822,6 +940,8 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
         event.preventDefault()
         event.stopPropagation()
         setQuery('')
+        setAllSessions(false)
+        setGlobalSearch(EMPTY_GLOBAL_SEARCH)
         setSearchOpen(false)
         const toggle = toggleRef.current
         if (toggle instanceof HTMLElement) toggle.focus()
@@ -843,11 +963,85 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
           spellCheck: false,
           onChange: (event: { readonly target: { readonly value: string } }) => setQuery(event.target.value)
         }))),
-    React.createElement('div', { className: 'psp-search-count' },
-      t('count.filtered', { count: marks.length, total: prompts.length })),
-    needle.length > 0 && marks.length === 0
+    React.createElement('div', { className: 'psp-search-meta' },
+      React.createElement('span', { className: 'psp-search-count' },
+        t('count.filtered', { count: marks.length, total: prompts.length })),
+      React.createElement('label', { className: 'psp-search-all' },
+        React.createElement('span', { className: 'psp-search-all-label' }, t('search.all')),
+        React.createElement('input', {
+          type: 'checkbox',
+          className: 'psp-search-checkbox',
+          checked: allSessions,
+          'data-psp-search-all': '',
+          onChange: (event: { readonly target: { readonly checked: boolean } }) => setAllSessions(event.target.checked)
+        }))),
+    !allSessions && needle.length > 0 && marks.length === 0
       ? React.createElement('div', { className: 'psp-search-empty' }, t('empty.filtered'))
-      : null)
+      : null,
+    (() => {
+      if (!allSessions) return null
+      const view = visiblePromptHistorySearch(globalSearch, searchText)
+      const nodes: unknown[] = []
+      let liveText = ''
+      if (searchText.length === 0) {
+        nodes.push(React.createElement('div', { key: 'hint', className: 'psp-search-note' }, t('search.globalHint')))
+      } else if (view.status === 'idle' || view.status === 'loading') {
+        liveText = t('search.searching')
+        nodes.push(React.createElement('div', { key: 'loading', className: 'psp-search-note' }, t('search.searching')))
+      } else if (view.status === 'unavailable') {
+        liveText = t('search.unavailable')
+        nodes.push(React.createElement('div', { key: 'unavailable', className: 'psp-search-note' }, t('search.unavailable')))
+      } else if (view.status === 'error') {
+        liveText = t('search.failed')
+        nodes.push(React.createElement('div', { key: 'failed', className: 'psp-search-note' }, t('search.failed')))
+      } else {
+        liveText = t('search.results', { count: view.items.length })
+        nodes.push(React.createElement('div', { key: 'count', className: 'psp-search-count' },
+          t('search.results', { count: view.items.length })))
+        if (view.items.length === 0) {
+          liveText = t('search.empty')
+          nodes.push(React.createElement('div', { key: 'empty', className: 'psp-search-note' }, t('search.empty')))
+        } else {
+          nodes.push(React.createElement('div', { key: 'results', className: 'psp-search-results' },
+            view.items.map((hit) => React.createElement('button', {
+              key: hit.sessionId,
+              type: 'button',
+              className: 'psp-search-result',
+              'data-psp-search-hit': hit.sessionId,
+              onClick: () => openHit(hit)
+            },
+            React.createElement('span', { className: 'psp-search-result-title' },
+              hit.title ?? t('search.untitled')),
+            React.createElement('span', { className: 'psp-search-result-snippet' },
+              highlightPromptSnippet(hit.snippet, hit.highlights).map((segment, index) => React.createElement('span', {
+                key: String(index),
+                className: segment.hit ? 'psp-search-hit' : undefined
+              }, segment.text)))))))
+        }
+        if (view.hasMore) {
+          liveText += ` ${t('search.hasMore')}`
+          nodes.push(React.createElement('div', { key: 'more', className: 'psp-search-note' }, t('search.hasMore')))
+        }
+        if (!view.complete) {
+          liveText += ` ${t('search.incomplete')}`
+          nodes.push(React.createElement('div', { key: 'incomplete', className: 'psp-search-note' }, t('search.incomplete')))
+        }
+      }
+      nodes.push(React.createElement('div', {
+        key: 'live',
+        className: 'psp-sr',
+        role: 'status',
+        'aria-live': 'polite',
+        'aria-atomic': 'true',
+        'data-psp-search-live': ''
+      }, liveText))
+      return React.createElement('div', {
+        className: 'psp-search-global',
+        'data-psp-search-global': '',
+        'data-psp-search-status': view.status,
+        'aria-busy': view.status === 'idle' || view.status === 'loading' ? 'true' : undefined
+      }, nodes)
+    })())
       : null
 
     // The rail lives inside the native frame so native layout owns its
@@ -867,6 +1061,13 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
    */
   function installPromptHistoryPreview(ctx: PromptHistoryPreviewContext): void {
     const t = ctx.locale.bind(PROMPT_HISTORY_PREVIEW_NS)
+    const openSession = (sessionId: string): void => {
+      try {
+        ctx.uiWorkspace?.openSession?.(sessionId)
+      } catch {
+        // A stale Session row is dropped by the next shell snapshot.
+      }
+    }
     ctx.effect(() => ctx.locale.register(PROMPT_HISTORY_PREVIEW_NS, {
       en: PROMPT_HISTORY_PREVIEW_EN,
       zh: PROMPT_HISTORY_PREVIEW_ZH
@@ -876,7 +1077,7 @@ export function createPromptHistoryPreview(deps: PromptHistoryPreviewDeps): Prom
       id: PROMPT_HISTORY_PREVIEW_ID,
       order: 100,
       locale: PROMPT_HISTORY_PREVIEW_NS,
-      inject: () => ({ t })
+      inject: () => ({ t, openSession })
     }, PromptHistoryPreview)), 'power-suite: prompt-history preview dock')
   }
 

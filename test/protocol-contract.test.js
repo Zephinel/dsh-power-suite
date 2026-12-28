@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { ATTACHMENT_ROUTE, LIST_ROUTE, PREVIEW_ROUTE, RAW_ROUTE } from '../src/features/session-artifacts/artifact-index.ts'
 import { GET_ROUTE as PRESET_GET_ROUTE, SET_ROUTE as PRESET_SET_ROUTE } from '../src/features/workspace-presets/host.ts'
-import { PROMPT_HISTORY_ROUTE } from '../src/features/prompt-history/history.ts'
+import { PROMPT_HISTORY_ROUTE, PROMPT_HISTORY_SEARCH_ROUTE } from '../src/features/prompt-history/history.ts'
 import { INTERRUPTED_ROUTE } from '../src/features/interrupted-sessions/turns.ts'
 import { CONTINUE_ROUTE, INTERRUPTED_EVENTS_ROUTE } from '../src/features/interrupted-sessions/host.ts'
 import { SETTINGS_ROUTE } from '../src/features/settings/host.ts'
@@ -47,6 +47,7 @@ const hostRoutes = new Set([
   PRESET_GET_ROUTE,
   PRESET_SET_ROUTE,
   PROMPT_HISTORY_ROUTE,
+  PROMPT_HISTORY_SEARCH_ROUTE,
   INTERRUPTED_ROUTE,
   INTERRUPTED_EVENTS_ROUTE,
   CONTINUE_ROUTE,

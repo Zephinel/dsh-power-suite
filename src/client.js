@@ -283,6 +283,7 @@ window.__ModuleLoader__.load({
       React,
       ReactDOM,
       RemixGlyph,
+      appUrl,
       readPromptHistoryEntries: promptHistory.readPromptHistoryEntries
     })
     //#endregion

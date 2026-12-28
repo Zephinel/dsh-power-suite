@@ -101,7 +101,8 @@ Session is running and the DeepSeek icon (`deepseek-fill`) when nothing runs.
 
 In the composer, press the configured modifier + ↑/↓ to recall previously sent
 prompts. Plain ↑/↓ keep their original behavior. Change the modifier in the
-plugin settings (⌘/Ctrl, ⌥/Alt, Ctrl, Shift, or Off).
+plugin settings (Command, Option, Control and Shift on macOS; Ctrl, Alt and
+Shift on Windows and Linux; or Off). The option labels follow the platform.
 
 Beside the native turn rail (left edge on DSH 0.3.0; right edge on earlier hosts), a vertical rail
 lists the current Session's prompts as small native-style ticks, oldest at the
@@ -114,7 +115,9 @@ below the ticks stays put and opens a filter card directly below it, or toward
 the transcript when there is no room above the composer; a blank click outside the card or Escape
 closes it and clears the filter. A long history scrolls inside the rail while
 the search button stays at its foot. The rail is absent while the Session has no
-sent prompts.
+sent prompts. Check **Search all sessions** in the search card to search every
+Session instead of only the current one; results show each Session's title and
+a highlighted prompt excerpt, and selecting one opens that Session.
 
 ## UI element annotation
 

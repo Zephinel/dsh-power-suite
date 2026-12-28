@@ -33,13 +33,16 @@ finished.
 
 | Setting | Values | Default |
 |---|---|---|
-| Shortcut modifier | ⌘/Ctrl (primary), ⌥/Alt, Ctrl, ⇧/Shift, Off | platform primary |
+| Shortcut modifier | macOS: ⌘ Command, ⌥ Option, ⌃ Control, ⇧ Shift, Off; Windows/Linux: Ctrl, Alt, Shift, Off | platform primary |
 
-- **⌘/Ctrl (primary)** uses Command on macOS and Control on Windows and Linux.
-- **⌥/Alt** uses Option on macOS and Alt on Windows and Linux.
-- **Ctrl** is Control on every platform; macOS may reserve some Control-arrow
-  combinations for system shortcuts.
-- **⇧/Shift** uses Shift alone. While it is active, Shift+↑/↓ drives history
+- **⌘ Command / Ctrl (primary)** uses Command on macOS and Control on Windows
+  and Linux. The option label shows the physical key for the current browser.
+- **⌥ Option / Alt** uses Option on macOS and Alt on Windows and Linux.
+- **⌃ Control** is shown on macOS only; macOS may reserve some Control-arrow
+  combinations for system shortcuts. On Windows and Linux the primary option
+  already is Ctrl, so the duplicate Control option is hidden; a synced settings
+  document that stores `ctrl` shows the primary Ctrl option selected there.
+- **⇧ Shift / Shift** uses Shift alone. While it is active, Shift+↑/↓ drives history
   instead of extending the selection in the composer.
 - **Off** keeps the feature installed but releases the shortcut, so the
   composer keeps its normal editing keys.
@@ -49,8 +52,10 @@ physical key, so every browser resolves `primary` on its own platform: Command
 on macOS, Control on Windows and Linux. That keeps one shared setting correct
 for a Mac and a Windows machine at the same time.
 
-The row's hint always shows the resulting shortcut, for example
-`Current shortcut: ⌘ + ↑ / ↓`. Changes take effect on the next keypress in any
+The row's hint always shows the resulting shortcut for the current platform, for
+example `Current shortcut: ⌘ + ↑ / ↓` on macOS or `Ctrl + ↑ / ↓` on Windows,
+and the option labels also follow the platform (`⌘ Command`, `⌥ Option`,
+`⌃ Control`, `⇧ Shift` on macOS; `Ctrl`, `Alt`, `Shift` elsewhere). Changes take effect on the next keypress in any
 open composer, without a reload, and apply to every browser connected to this
 Host. See [prompt-history.md](prompt-history.md) for the history behavior
 itself.

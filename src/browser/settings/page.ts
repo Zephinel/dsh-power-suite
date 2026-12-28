@@ -17,11 +17,11 @@
 import type { MutableRefObject, ReactElement } from 'react'
 import {
   ACTIVE_PROJECT_DAYS,
-  PROMPT_HISTORY_MODIFIERS,
   RECENT_SESSION_MINUTES
 } from '../../shared/protocol.ts'
 import type { SettingsPatch } from '../../shared/protocol.ts'
 import { SETTINGS_EN, SETTINGS_NS, SETTINGS_ZH } from './copy.ts'
+import { selectedHistoryModifier, visibleHistoryModifiers } from './model.ts'
 import { SETTINGS_CSS } from './styles.ts'
 import type { SettingsField, SettingsStore, SettingsTranslate } from './store.ts'
 
@@ -83,6 +83,8 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
     const locked = !ready
     const currentSettings = optimistic === null ? snapshot.value : { ...snapshot.value, ...optimistic }
     const current = currentSettings.promptHistoryModifier
+    const apple = store.isApplePlatform()
+    const selectedMode = selectedHistoryModifier(current, apple)
     const currentText = store.shortcutText(t, current)
     const currentRecent = currentSettings.recentSessionMinutes
     const currentActive = currentSettings.activeProjectDays
@@ -147,21 +149,21 @@ export function createSettingsPage(deps: SettingsPageDeps): SettingsPage {
       note = t('settings.unavailable')
     }
 
-    const modifierOptions = PROMPT_HISTORY_MODIFIERS.map((mode) => React.createElement('label', {
+    const modifierOptions = visibleHistoryModifiers(apple).map((mode) => React.createElement('label', {
       key: mode,
       className: 'dps-choice-option',
-      'data-selected': mode === current ? 'true' : undefined
+      'data-selected': mode === selectedMode ? 'true' : undefined
     },
     React.createElement('input', {
       type: 'radio',
       name: 'dsh-power-suite-history-modifier',
       value: mode,
-      checked: mode === current,
+      checked: mode === selectedMode,
       disabled: locked,
       onClick: (event: { preventDefault(): void }) => { if (savingRef.current) event.preventDefault() },
       onChange: () => choosePatch({ promptHistoryModifier: mode }, 'promptHistoryModifier')
     }),
-    React.createElement('span', { className: 'dps-choice-text' }, t(`modifier.${mode}`))))
+    React.createElement('span', { className: 'dps-choice-text' }, store.modifierText(t, mode))))
 
     const recentOptions = RECENT_SESSION_MINUTES.map((minutes) => React.createElement('label', {
       key: minutes,

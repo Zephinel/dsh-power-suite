@@ -9,7 +9,8 @@ prompts from earlier pages of a long Session are included.
 
 The keyboard shortcut defaults to ⌘ on macOS and Ctrl on Windows and Linux; the
 [Settings](settings.md) section on the bundle's Plugins page changes it to
-Option/Alt, Ctrl, Shift, or turns the shortcut off. A recalled or copied prompt is
+Option on macOS (Alt on Windows and Linux), Control on macOS, Shift, or turns
+the shortcut off. The option labels follow the current platform. A recalled or copied prompt is
 ordinary draft text — edit it and send it again. Plain arrow keys keep their
 original caret behavior.
 
@@ -98,6 +99,10 @@ one-turn Session keeps the keyboard recall but has no rail).
   nothing matches. There is no close (×) button: a blank pointer press outside
   the card dismisses it and clears the filter, and Escape does the same and
   returns focus to the magnifier.
+  A custom-styled **Search all sessions** checkbox sits at the right of the
+  count row (`Showing {count} of {total}`) and defaults off. Off keeps the
+  current-Session filtering above; on sends the trimmed query to the Host
+  prompt-search route and lists matching user prompts from every Session.
 - **Placement**: because the rail is a child of the native frame, its
   horizontal position, sticky vertical band, dock/sidebar drag behavior and
   narrow-container visibility are the native ones — no JavaScript loop positions
@@ -105,9 +110,11 @@ one-turn Session keeps the keyboard recall but has no rail).
   only places the body-portaled hover/search cards. It keeps the native
   column's 28 px width and 10 px gap below the native marks; a long prompt list
   scrolls inside the native band cap with the same top/bottom fades. The
-  preview/search cards are body portals in viewport coordinates and are
-  re-anchored from the rail/toggle and composer geometry only when opened or
-  resized.
+  preview/search cards are body portals in viewport coordinates. The preview
+  card re-anchors from the rail/toggle and composer geometry when opened or
+  resized; the search card also re-anchors in a layout effect from its measured
+  height whenever the query or its results grow, so a loading card and a full
+  result list place themselves without covering the composer.
 
 While UI-element annotation is active, the whole prompt-history rail family
 (rail, search card, hover preview card, divider, and search toggle) stays visible
@@ -123,6 +130,30 @@ switching Sessions also clears the search and copied state. The Host fold
 carries each prompt's event time, but it is served only after the plugin/Host
 code is reloaded (a normal Host restart does that too); until then `at` is
 absent, card times are hidden, and everything else keeps working.
+
+## Cross-Session search
+
+The prompt-history search card searches human prompts across every Session
+through the Host `sessionSearch` service when its **Search all sessions**
+checkbox is checked. The current Session's ticks still filter locally; below
+the field the card shows a debounced result list with each matching Session's
+title and a highlighted excerpt of the matching prompt. Selecting a result
+opens that Session and closes the search. A **Searching…** note covers the
+request, with explicit notes for an unavailable search provider, a failed
+request, no matches, more matches than returned, and history that is not
+indexed yet. Changing the query drops the previous query's hits immediately
+and renders results only for the live query; status and result summaries are
+announced in a polite live region. The card is anchored from its measured
+height, so a growing result list re-anchors without covering the composer.
+
+The search card sends only the trimmed query to
+`GET /api/prompt-history.search?query=<text>`. The Host asks `sessionSearch` for
+the `prompt` field only, so matches follow the same human-prompt rule as the
+list route. Results carry `{ sessionId, title?, snippet, highlights, seq?, time? }`
+where `highlights` are half-open UTF-16 intervals into `snippet`; the browser
+splits the excerpt around them for rendering. A Session gets at most one
+representative match, bounded by the search provider's configured default
+limit. Requesting a Session search never creates an Agent or modifies a Session.
 
 ## Multi-line prompts
 
@@ -151,8 +182,9 @@ position.
 
 - **Modifier + ↑ / ↓** switches history. The modifier is required; no plain key
   is taken over. It defaults to the platform primary modifier, and
-  [Settings](settings.md) offers ⌘/Ctrl (platform primary), Option/Alt, Ctrl,
-  Shift, or Off.
+  [Settings](settings.md) shows the platform's own key labels: Command, Option,
+  Control and Shift on macOS, or Ctrl, Alt and Shift on Windows and Linux, plus
+  Off.
 - **Plain ↑/↓, ←/→, Home/End** keep their original caret behavior, including
   inside a recalled multi-line prompt.
 - **⇧, ⌥** with arrows keep their original selection or word/paragraph
@@ -169,6 +201,14 @@ cookie and Host/Origin fence as the rest of the GUI:
 
 - `GET /api/prompt-history.list?sessionId=<id>` →
   `{ sessionId, prompts: [{ seq, text, at }] }`, oldest first, capped at 500.
+- `GET /api/prompt-history.search?query=<text>` →
+  `{ available, items: [{ sessionId, title?, snippet, highlights, seq?, time? }], hasMore, complete }`.
+  An empty or whitespace-only query is `400 { code: 'bad-request' }`. With no
+  mounted provider or `capabilities().enabled === false`, the route answers
+  `200 { available: false, items: [], hasMore: false, complete: false }`.
+  Provider failures map to `503 search-unavailable` (disabled, closed, or
+  source unavailable), `400 bad-request` (invalid query/filter/limit),
+  `500 search-failed`, or `499 aborted` when the request signal aborts.
 
 `seq` is the Session event sequence and `at` is that event's time in epoch
 milliseconds, or `null` when the recorded event has no usable time. A Host built
@@ -182,8 +222,12 @@ context is logged with a different source kind, so it never becomes a prompt.
 
 ## Limits
 
-- **Current Session only.** History does not cross Sessions or Workspaces;
-  there is no global shell history.
+- **Recall and default search stay in the current Session.** Keyboard recall
+  and the unchecked search card read only the current Session; there is no
+  shell-wide recall. Cross-Session search is the explicit checkbox, and it needs
+  a mounted, enabled Session search provider (otherwise the search card says
+  search is unavailable). Search results are bounded by the provider and can be
+  incomplete while its index builds.
 - **Send-time refresh.** A prompt sent from another device while this page sits
   idle appears after the next send or page reload; the rail refreshes on a
   Session switch and on a finished turn.
@@ -192,7 +236,9 @@ context is logged with a different source kind, so it never becomes a prompt.
   references); pending attachments are untouched.
 - **Text only.** Attachment-only prompts never enter the list.
 - **Same 500-entry cap on both surfaces.** The rail and the keyboard recall see
-  the same newest 500 prompts; search filters only what was served.
+  the same newest 500 prompts; the unchecked search card filters only what was
+  served for the current Session. The all-Sessions mode uses the search index
+  instead, so it can return matches from beyond those 500 entries.
 - **Timestamps need the matching Host.** Upgrading the package's browser code
   against a Host that still runs the old route keeps everything working without
   mark and card times; reload the Host plugin (or restart the Host) after

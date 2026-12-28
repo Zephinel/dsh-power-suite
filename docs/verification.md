@@ -38,18 +38,19 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 
 ### Current gates (2026-12-28, Node 24.24.0)
 
-- `npm run build`: **`lib/index.js` 835.3 kB** (Host ESM bundle, including the bundled zod) and
-  **`lib/client.js` 955.4 kB** (ESM `src/client.js` + `src/browser/` bundled to a
+- `npm run build`: **`lib/index.js` 838.9 kB** (Host ESM bundle, including the bundled zod) and
+  **`lib/client.js` 972.2 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **453 tests, 453 passed, 0 failed**, **37 test files** (in a
+- `npm test`: **467 tests, 467 passed, 0 failed**, **39 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
   skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
   release-notes approval round-trip, the docs consistency guard, the protocol contract guard for duplicated
   route/enum literals, the shared route and settings contracts, the durable
   document-store interface, the bilingual UI copy text fence and edge-value suite,
-  and direct Node tests for the extracted browser models.
+  and direct Node tests for the extracted browser models, plus the Host
+  prompt-search route and highlight segmentation.
 - `npm run typecheck`: `tsc --noEmit --strict` clean over **all** Host and browser
   TypeScript sources, including the ESM entry `src/client.js` (zero `@ts-nocheck`
   / `@ts-ignore` suppressions). `npm run typecheck:browser` is a second, DOM-lib
@@ -67,11 +68,11 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   resolve, shipped relative links stay inside `package.json` `files`, zero
   personal `/Users/<name>/` paths in shipped docs, and no non-portable `> [!`
   alerts in `README.md`).
-- `npm run check`: passed (`104 TypeScript modules, 1 JavaScript module(s), 37 test files`);
+- `npm run check`: passed (`106 TypeScript modules, 1 JavaScript module(s), 39 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
   `current=0.2.3`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 453-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
+  the 467-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
   then `pack:check`.
 - `npm run pack:check`: **85 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).

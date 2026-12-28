@@ -178,10 +178,6 @@ test('Chinese UI copy passes the plain-ui-copy text fence and unified vocabulary
 })
 
 test('settings hints only quote option labels and panel names that exist on screen', () => {
-  assert.ok(SETTINGS_EN['history.groupHint'].includes(SETTINGS_EN['modifier.primary']))
-  assert.ok(SETTINGS_EN['history.groupHint'].includes(SETTINGS_EN['modifier.alt']))
-  assert.ok(SETTINGS_ZH['history.groupHint'].includes(SETTINGS_ZH['modifier.primary']))
-  assert.ok(SETTINGS_ZH['history.groupHint'].includes(SETTINGS_ZH['modifier.alt']))
   assert.ok(SETTINGS_EN['dynamic.groupHint'].includes(DW_EN['panel.title']))
   assert.ok(SETTINGS_ZH['dynamic.groupHint'].includes(DW_ZH['panel.title']))
   assert.ok(SETTINGS_EN['recent.current'].includes(DW_EN['panel.title']))
