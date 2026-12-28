@@ -83,6 +83,13 @@ The list does not scan the workspace and does not guess: shell output that the
 model never writes through a file tool or delivers with `present` is not an
 artifact of this list.
 
+Workspace rows follow a Session on a remote DSH execution host: listing,
+preview, raw bytes and thumbnails use that Session's authorized host through
+DSH's `workspaceFiles` service instead of the Host's local filesystem. Provided
+attachments still live in the Host's local attachment store. Recorded Windows
+drive and UNC artifact paths are recognized even when the Host process is not
+running on Windows; POSIX paths use the POSIX parser even on a Windows Host.
+
 ### User-provided attachments
 
 The Session log also records what the human attached to their prompts. The fold
@@ -129,10 +136,10 @@ claim them).
 
 | Action | Generated / delivered rows | Provided attachment rows |
 |---|---|---|
-| **Open** | Opens the file in the right Sidebar's native document preview — the same workspace-files + document-preview pipeline the Files browser uses — through a `dsh-resource://file/session/<sessionId>/<path>` address. Images, PDFs, Office documents, Markdown, code, and HTML get the existing renderers. If no preview type claims the address, it falls back to the raw-file URL in a new tab. | Opens the attachment's inline URL in a **new browser tab**. It never uses the native workspace preview (the bytes are not workspace files). |
+| **Open** | Opens the file in the right Sidebar's native document preview — the same workspace-files + document-preview pipeline the Files browser uses — through a `dsh-resource://file/session/<sessionId>/<path>` address, with `?host=<hostId>` when the Session runs on a remote execution host. Images, PDFs, Office documents, Markdown, code, and HTML get the existing renderers. If no preview type claims the address, it falls back to the raw-file URL in a new tab. | Opens the attachment's inline URL in a **new browser tab**. It never uses the native workspace preview (the bytes are not workspace files). |
 | **Download** | Raw URL with `Content-Disposition: attachment`; the browser saves the file and the operating system owns the open-with choice. | The attachment route with `disposition=attachment` and the stored file name; same browser save behavior. |
 | **Copy content** | Text-like artifacts (text mime types, JSON/XML/YAML/JavaScript application types, and common markdown/text/code/config extensions) are fetched from the raw inline URL and their text is copied **verbatim**. Images use a three-step chain: in a secure context (HTTPS or localhost) with the async clipboard, the image is converted to PNG (`createImageBitmap` + canvas when needed) and written as an `image/png` clipboard item — a true picture; on an insecure origin a hidden `<img>` is selected and the legacy `execCommand('copy')` runs inside the click gesture, so the clipboard receives HTML containing the image (rich editors paste the picture, while plain-text-only targets may get nothing or the alt text); only if that fails is the inline image URL copied as text. Other binaries get no Copy content button. | Same behavior through the verified attachment route's inline URL; text-like provided files are read whole and copied verbatim, provided images follow the same three-step chain. |
-| **Copy link** | Copies the LAN URL of the file, built from the Host's bound listener address, so another device paired with this DSH can open it directly. | Copies the attachment's inline LAN URL, including its metadata parameters, so a paired device can fetch it. |
+| **Copy link** | Copies the LAN URL of the file, built from the Host's bound listener address, so another device paired with this DSH can open it directly. The URL carries the authorizing `sessionId` and, on a remote execution host, `hostId`. | Copies the attachment's inline LAN URL, including its metadata parameters, so a paired device can fetch it. |
 
 The actions render as icon buttons with their label as tooltip and accessible
 name: an open book for Open, a download arrow for Download, a file-copy glyph for
@@ -274,23 +281,36 @@ The card reads at most one bounded window per file and caches the result for the
 page lifetime. It is a preview only: the row actions still own opening,
 downloading, and copying the link.
 
+On a remote execution host, the preview descriptor and the card's inline,
+download, and relative Markdown-image URLs carry the Session and host scope, so
+they resolve on that host. Standalone rows without a Session keep the legacy
+local path.
+
 ## Routes
 
 All routes are exact Fetch routes on Connection's authenticated API channel, so
 they sit behind the same browser cookie and Host/Origin fence as the rest of the
 GUI. Only the owner Peer reaches them.
 
-- `GET /api/session-artifacts.list?sessionId=<id>` — folds the Session log and
-  returns `{ sessionId, origin, workspaceRoot, artifacts }`, newest first.
+- `GET /api/session-artifacts.list?sessionId=<id>&hostId=<id>` — folds the
+  Session log and returns `{ sessionId, origin, workspaceRoot, hostId, artifacts }`,
+  newest first. `hostId` is the selected authorized execution host, or `null`
+  for the local host; omitted, it follows the Session's authorized host.
   Generated rows carry `path`, `name`, `presented`, `generated`, `tool`, `turn`,
   `seq`, `mime`, `previewable`, `size`, and `missing`; provided rows carry
   `provided: true`, `attachmentId`, `name`, `mediaType` (images), `width`,
   `height`, `bytes`, `promptOrdinal`, `seq`, `mime`, `previewable`, `size`, and
   `missing`.
-- `GET|HEAD /api/session-artifacts.raw?path=<absolute path>&disposition=inline|attachment&name=<filename>`
+- `GET|HEAD /api/session-artifacts.raw?path=<absolute path>&disposition=inline|attachment&name=<filename>&sessionId=<id>&hostId=<id>`
   — serves a workspace file's bytes, bounded to 64 MiB per response. It backs
   Download, Copy content, Copy link, and the Open fallback for generated rows;
   the native preview reads files through the workspace-files Remote instead.
+  With `sessionId`, bytes and metadata come from DSH's `workspaceFiles` service
+  for the Session's authorized host (including a local Session); a `hostId`
+  not authorized for that Session answers `403`, a missing/unavailable host
+  answers `404`/`503`, and a `hostId` without that service is refused with
+  `503` rather than read locally. Without `sessionId` the route keeps the
+  legacy local `ctx.fs` path.
 - `GET|HEAD /api/session-artifacts.attachment?attachmentId=<id>&name=<filename>&mediaType=<mime>&bytes=<n>&width=<n>&height=<n>&disposition=inline|attachment`
   — serves one provided attachment's **verified** bytes. The query repeats the
   durable reference and its recorded metadata (never a host path); images go
@@ -302,10 +322,12 @@ GUI. Only the owner Peer reaches them.
   verification (a tampered width/size lands here), `413` above 64 MiB, `499`
   when the request aborts, and `503` when the Host composition has no attachment
   service.
-- `GET /api/session-artifacts.preview?path=<absolute path>&name=<filename>`
+- `GET /api/session-artifacts.preview?path=<absolute path>&name=<filename>&sessionId=<id>&hostId=<id>`
   — one hover-card descriptor for a workspace file: `{ path, name, mime, size,
   previewable, kind }` plus `{ text, truncated }` for text kinds. Text reads are
-  capped at 16 KiB.
+  capped at 16 KiB. With `sessionId` it resolves the same authorized
+  `workspaceFiles` scope as the raw route; omitting `hostId` still selects a
+  remote Session's execution host from that scope.
 
 Document and attachment responses are served with
 `X-Content-Type-Options: nosniff` and a sandbox CSP, so artifact scripts run in
@@ -331,6 +353,9 @@ browser surface [`src/browser/artifacts/`](https://github.com/Zephinel/dsh-power
 unit tests [`test/session-artifacts.test.js`](https://github.com/Zephinel/dsh-power-suite/blob/main/test/session-artifacts.test.js)
 and [`test/files-artifacts.test.js`](https://github.com/Zephinel/dsh-power-suite/blob/main/test/files-artifacts.test.js), live checks in
 [`test/browser/sidebar.e2e.mjs`](https://github.com/Zephinel/dsh-power-suite/blob/main/test/browser/sidebar.e2e.mjs) (`files-*`).
+Remote-host reads and browser URL/cache scope are covered by
+[`test/session-artifacts-remote.test.js`](https://github.com/Zephinel/dsh-power-suite/blob/main/test/session-artifacts-remote.test.js)
+and [`test/session-artifacts-remote-urls.test.js`](https://github.com/Zephinel/dsh-power-suite/blob/main/test/session-artifacts-remote-urls.test.js).
 
 ## Limits
 
@@ -350,6 +375,14 @@ and [`test/files-artifacts.test.js`](https://github.com/Zephinel/dsh-power-suite
 - **Provided rows need the attachment service.** A Host composition without the
   durable attachment store omits them entirely; they are never shown as broken
   rows.
+- **Remote workspace files need DSH's workspaceFiles service.** A composition
+  without it can only read local files; a request naming an execution host is
+  refused rather than read from the local filesystem. An unauthorized host, an
+  unknown Session, a non-regular file, and a missing or unavailable host answer
+  `403`, `404`, `400`, and `404`/`503` respectively; files above the route or
+  service cap answer `413`. A host authorization or availability failure during
+  the list's metadata reads is returned as `403`/`503`; only genuinely missing
+  or non-regular files become `missing: true` rows.
 - **Only images get a list thumbnail.** Non-image provided files render the file
   icon in the list; Quick Look still previews provided images/media and
   text-like files, but provided PDF/Office/archive files show the unavailable

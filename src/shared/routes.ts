@@ -18,6 +18,7 @@ export const ROUTES = {
   sessionArtifactsPreview: '/api/session-artifacts.preview',
   workspacePresetsGet: '/api/workspace-presets.get',
   workspacePresetsSet: '/api/workspace-presets.set',
+  workspaceSessionAttach: '/api/power-suite.session-attach',
   promptHistoryList: '/api/prompt-history.list',
   promptHistorySearch: '/api/prompt-history.search',
   interrupted: '/api/power-suite.interrupted',

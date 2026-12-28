@@ -73,7 +73,7 @@ Session is running and the DeepSeek icon (`deepseek-fill`) when nothing runs.
 - Card times come from the **`powerSuiteActivity` Session projection**, not
   the catalog's last-prompt time, so a turn that ran for hours keeps its real
   completion time and stays in the recent window instead of vanishing on stop.
-  The projection folds allowlisted committed Session events (55 activity-bearing
+  The projection folds allowlisted committed Session events (56 activity-bearing
   `SessionEvent` types; 7 metadata types are explicitly excluded) from the
   Session's `createdAt`; metadata, seed/maintenance and unknown future/plugin
   events do not count, so a new event type can be under-reported until the

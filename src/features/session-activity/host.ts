@@ -103,7 +103,7 @@ export const ACTIVITY_EVENT_TYPES = new Set([
   'goal/change', 'todo/write',
   'approval/asked', 'approval/decided', 'approval/policy',
   'agent-preset/selected', 'plan/mode', 'sandbox/mode', 'model/selection', 'permission/preset',
-  'working-directory/change', 'workspace/changes', 'deliverables/presented', 'schedule/change',
+  'working-directory/change', 'workspace/changes', 'environment/change', 'deliverables/presented', 'schedule/change',
   'team/member', 'team/message/queued', 'team/message/delivered', 'team/task',
   'image/offload', 'feedback/message-put', 'feedback/message-delete', 'feedback/record',
   'agent/inbox/spliced', 'llm/retry', 'llm/retry-started',

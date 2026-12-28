@@ -9,6 +9,7 @@
 
 import type { HostContext } from './host/context.ts'
 import { installInterruptedSessions } from './features/interrupted-sessions/host.ts'
+import { installDynamicWorkspacesHost } from './features/dynamic-workspaces/host.ts'
 import { installPromptHistory } from './features/prompt-history/host.ts'
 import { installReadAcks } from './features/read-acks/host.ts'
 import { installSessionPins } from './features/session-pins/host.ts'
@@ -47,6 +48,7 @@ export const inject = [
  */
 export async function apply(ctx: HostContext) {
   installSessionArtifacts(ctx)
+  installDynamicWorkspacesHost(ctx)
   installWorkspacePresets(ctx)
   installPromptHistory(ctx)
   installInterruptedSessions(ctx)

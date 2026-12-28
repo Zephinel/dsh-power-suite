@@ -10,7 +10,7 @@
  */
 
 import { artifactContentKind, artifactUrl } from './urls.ts'
-import type { SessionArtifact } from './urls.ts'
+import type { ArtifactUrlScope, SessionArtifact } from './urls.ts'
 
 /** One selected range over the hidden image host. */
 interface ClipboardRange {
@@ -240,12 +240,17 @@ async function copyImageViaSelection(url: string, name: string): Promise<boolean
  * legacy HTML-image clipboard path, then the inline URL as a last resort.
  * @param artifact - row from the list response.
  * @param origin - Host LAN origin for the inline URL.
+ * @param scope - Session and execution host for a workspace file URL.
  * @returns whether something was copied.
  */
-export async function copyArtifactContent(artifact: SessionArtifact, origin: string | null): Promise<boolean> {
+export async function copyArtifactContent(
+  artifact: SessionArtifact,
+  origin: string | null,
+  scope?: ArtifactUrlScope | null
+): Promise<boolean> {
   const kind = artifactContentKind(artifact)
   if (kind === 'none') return false
-  const url = artifactUrl(artifact, 'inline', origin)
+  const url = artifactUrl(artifact, 'inline', origin, scope)
   let response: ClipboardResponse
   try {
     const fetch = clipboardGlobals().fetch

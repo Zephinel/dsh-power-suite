@@ -62,6 +62,14 @@ export interface SessionArtifact extends AttachmentRef {
 export interface SessionArtifactList {
   artifacts: SessionArtifact[]
   origin: string | null
+  /** Authorized execution host the rows belong to; null for the local host. */
+  hostId?: string | null
+}
+
+/** Session and execution-host scope a workspace artifact URL carries. */
+export interface ArtifactUrlScope {
+  sessionId?: string | null
+  hostId?: string | null
 }
 
 /** Right-Sidebar navigation slice the open action needs. */
@@ -117,7 +125,12 @@ export function appUrl(relative: string): string {
  * @param origin - absolute origin reported by the Host.
  * @returns the URL.
  */
-export function rawUrl(artifact: SessionArtifact, disposition: 'inline' | 'attachment', origin: string | null): string {
+export function rawUrl(
+  artifact: SessionArtifact,
+  disposition: 'inline' | 'attachment',
+  origin: string | null,
+  scope?: ArtifactUrlScope | null
+): string {
   let base = appUrl(browserRoute(ROUTES.sessionArtifactsRaw))
   if (typeof origin === 'string' && origin.length > 0) {
     try {
@@ -131,6 +144,12 @@ export function rawUrl(artifact: SessionArtifact, disposition: 'inline' | 'attac
   url.searchParams.set('path', artifact.path)
   url.searchParams.set('name', artifact.name)
   url.searchParams.set('disposition', disposition)
+  if (typeof scope?.sessionId === 'string' && scope.sessionId.length > 0) {
+    url.searchParams.set('sessionId', scope.sessionId)
+  }
+  if (typeof scope?.hostId === 'string' && scope.hostId.length > 0) {
+    url.searchParams.set('hostId', scope.hostId)
+  }
   return url.href
 }
 
@@ -141,12 +160,16 @@ export function rawUrl(artifact: SessionArtifact, disposition: 'inline' | 'attac
  * Windows drives) so this plugin needs no extra client dependency.
  * @param sessionId - authorizing Session.
  * @param path - absolute file path.
+ * @param hostId - execution host the Session's file lives on, when remote.
  * @returns the resource address.
  */
-export function artifactFileAddress(sessionId: string, path: string): string {
+export function artifactFileAddress(sessionId: string, path: string, hostId?: string | null): string {
   const encode = (segment: string): string => encodeURIComponent(segment).replace(/%3A/gi, ':')
   const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
-  return `dsh-resource://file/session/${encode(sessionId)}/${normalized.split('/').map(encode).join('/')}`
+  const address = `dsh-resource://file/session/${encode(sessionId)}/${normalized.split('/').map(encode).join('/')}`
+  return typeof hostId === 'string' && hostId.length > 0
+    ? `${address}?host=${encodeURIComponent(hostId)}`
+    : address
 }
 
 /**
@@ -192,10 +215,15 @@ export function attachmentUrl(artifact: AttachmentRef, disposition: 'inline' | '
  * @param origin - absolute origin reported by the Host.
  * @returns the URL.
  */
-export function artifactUrl(artifact: SessionArtifact, disposition: 'inline' | 'attachment', origin: string | null): string {
+export function artifactUrl(
+  artifact: SessionArtifact,
+  disposition: 'inline' | 'attachment',
+  origin: string | null,
+  scope?: ArtifactUrlScope | null
+): string {
   return artifact.provided
     ? attachmentUrl(artifact, disposition, origin)
-    : rawUrl(artifact, disposition, origin)
+    : rawUrl(artifact, disposition, origin, scope)
 }
 
 /**
@@ -242,19 +270,25 @@ export function artifactContentKind(artifact: SessionArtifact): 'text' | 'image'
  * @param sessionId - Session that owns the artifact rows.
  * @param artifact - row from the list response.
  * @param origin - Host LAN origin for the fallback URL.
+ * @param hostId - execution host the Session's file lives on, when remote.
  * @returns whether the native preview handled the open.
  */
 export function openArtifactPreview(
   sidebarRight: ArtifactSidebarRight,
   sessionId: string,
   artifact: SessionArtifact,
-  origin: string | null
+  origin: string | null,
+  hostId?: string | null
 ): boolean {
   try {
-    sidebarRight.openResource(artifactFileAddress(sessionId, artifact.path))
+    sidebarRight.openResource(artifactFileAddress(sessionId, artifact.path, hostId))
     return true
   } catch {
-    artifactsWindow().open(rawUrl(artifact, 'inline', origin), '_blank', 'noopener,noreferrer')
+    artifactsWindow().open(
+      rawUrl(artifact, 'inline', origin, { sessionId, hostId }),
+      '_blank',
+      'noopener,noreferrer'
+    )
     return false
   }
 }

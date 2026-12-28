@@ -3175,5 +3175,25 @@ if (ui === undefined) {
     assert.equal(regions, endregions, 'whole-file region and endregion markers balance')
   })
 
+  test('floating annotation surfaces use DSH 0.4 tokens and a light-mode chip preview', () => {
+    assert.equal(ANNOTATION_CSS.includes('--dsw-hovercard-bg'), false,
+      'the undefined pre-0.4 hovercard token must not be referenced')
+    assert.equal(ANNOTATION_CSS.includes('--dsw-elevation-lv3'), false,
+      'the undefined elevation token must not be referenced')
+    assert.equal(ANNOTATION_CSS.includes('--ds-ease-out'), false,
+      'the undefined easing token must not be referenced')
+    assert.match(ANNOTATION_CSS, /\.psa-chip-preview\{[^}]*background:var\(--dsw-alias-hovercard-bg/,
+      'the dark preview uses the shipped hovercard surface token')
+    const lightStart = ANNOTATION_CSS.indexOf('body:not([data-ds-dark-theme]) .psa-popover')
+    const lightEnd = ANNOTATION_CSS.indexOf('}', lightStart)
+    const lightRule = ANNOTATION_CSS.slice(lightStart, lightEnd)
+    assert.ok(lightRule.includes('body:not([data-ds-dark-theme]) .psa-chip-preview'),
+      'the light theme override includes the chip preview')
+    assert.ok(lightRule.includes('background:var(--dsw-alias-bg-layer-1'),
+      'the chip preview gets the light theme surface')
+    assert.ok(lightRule.includes('--dsw-static-neutral-bluish-00:var(--dsw-alias-label-primary'),
+      'the chip preview gets light theme text tokens')
+  })
+
   //#endregion
 }

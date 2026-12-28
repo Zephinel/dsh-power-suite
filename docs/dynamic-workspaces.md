@@ -213,10 +213,19 @@ sidebar's panel tabs. It starts expanded.
   session is never reintroduced for child rows.
 - **New session**: the native shell's "new chat" sprite icon (with an inlined
   Remix fallback) creates a blank Session in **the row's own directory** using
-  the Session service, then opens it — without opening the source Session. When
-  the directory or creation is unavailable it falls back to the Workspace's
-  **New Session** flow, and an in-flight guard stops double clicks from creating
-  two Sessions.
+  the Session service, then opens it — without opening the source Session. On
+  DSH 0.4 the browser sends the row's `cwd` and the Workspace's usable default
+  preset (when one is set) to `sessions.create`, then asks the plugin Host's
+  `POST /api/power-suite.session-attach` route to attach that Session to the
+  row's Workspace through DSH's public `Workspace.attachSession()` API. That
+  preserves both the folder and Workspace membership. A Workspace row without a
+  separate folder creates through `workspaceId` and does not attach twice; an
+  ungrouped folder row creates through `cwd` alone. A failed attach is retried
+  once; if it still fails, the Session still opens and the card notifies that it
+  was created in the folder but could not be attached to the Workspace. When the
+  directory or creation is unavailable it falls back to the Workspace's **New
+  Session** flow, and an in-flight guard stops double clicks from creating two
+  Sessions.
 - **Hover detail**: the row carries no native `title` tooltip; the hover card is
   the only detail surface. Resting on a row for about a quarter second opens a
   native-style card whose **title is the Workspace name** (not the Session name,
@@ -661,11 +670,11 @@ instead of keeping a private ledger, seed, route or poll.
 
 - **State.** `{ lastActivityAt, inheritedEventCount }`; `init` starts at
   `header.createdAt`. `apply` keeps the max finite positive `event.time` across
-  the explicit **55** `ACTIVITY_EVENT_TYPES` — turns/steps/messages and
+  the explicit **56** `ACTIVITY_EVENT_TYPES` — turns/steps/messages and
   attempts; tools incl. PTC dispatch; jobs; command runs; compaction; subagent
   catalog/descriptor/policy; goal/todo; approvals and
   preset/plan/sandbox/model/permission selections;
-  working-directory/workspace/deliverable/schedule changes; team traffic;
+  working-directory/workspace/environment/deliverable/schedule changes; team traffic;
   image/offload; feedback; inbox splice; LLM retry; tool-workflow progress;
   and `hook/invoked`/`hook/result` (kept for forward compatibility). The
   **7** `NON_ACTIVITY_EVENT_TYPES` (`request/header`, `request/context`,
@@ -1154,7 +1163,7 @@ The native **View options** menu picks how Sessions are grouped:
   `updatedAt` by more than one second clears it, while metadata-only bumps do
   not.
 - **Activity comes from the Session projection.** `powerSuiteActivity` folds
-  committed event times for the 55-type allowlist from the Session's `createdAt`;
+  committed event times for the 56-type allowlist from the Session's `createdAt`;
   the explicit 7 metadata types, seed-pattern variants and unknown future/plugin
   events never advance it, so a new activity type can be under-reported until the
   allowlist grows. A fork ignores its inherited event prefix. `stateVersion` 1
@@ -1233,9 +1242,15 @@ The native **View options** menu picks how Sessions are grouped:
   verified against a controlled interrupt state because the live GUI had no
   genuinely interrupted Session; no live child-interrupted case was exercised.
 - **New session directory fallback.** The row's New session action creates a
-  blank Session in the row's own `cwd`; when that directory or creation is
-  unavailable it falls back to the Workspace's New Session flow, so the new
-  Session can land in the Workspace default directory instead.
+  blank Session in the row's own `cwd`, names the Workspace's usable default
+  preset when one is set, and then attaches it to the Workspace through the
+  plugin Host route, retrying a failed attach once. When that directory or
+  creation is unavailable it falls back to the Workspace's New Session flow, so
+  the new Session can land in the Workspace default directory instead. If
+  creation succeeds but the attach still fails after the retry, the same-folder
+  Session is still opened, the card notifies that it could not be attached to
+  the Workspace, and the Session may not appear under that Workspace until
+  moved.
 - **Parent disclosure state is per page.** Each parent's expanded/collapsed
   nested list is not persisted; only the two bucket folds are.
 - **Client-side derivation, Host-backed state.** The card and buckets derive

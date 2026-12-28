@@ -105,7 +105,32 @@ export function mutationPath(name: string, argsRaw: unknown): string | null {
 }
 
 /**
+ * Whether a path uses Windows drive, UNC, or backslash-root syntax, regardless
+ * of the Host OS.
+ */
+export function isWindowsAbsolutePath(value: string) {
+  return /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\') || value.startsWith('//')
+}
+
+/** Whether a path uses POSIX absolute syntax, regardless of the Host OS. */
+export function isPosixAbsolutePath(value: string) {
+  return value.startsWith('/') && !value.startsWith('//')
+}
+
+/** Basename in a path's own syntax rather than the Host process's syntax. */
+export function artifactPathBasename(value: string) {
+  return isWindowsAbsolutePath(value)
+    ? path.win32.basename(value)
+    : path.posix.basename(value)
+}
+
+/**
  * Resolve one recorded artifact path to the absolute path the Host reads.
+ *
+ * A Session on a remote execution host can record paths in that host's path
+ * syntax, which may differ from the Host process OS. Classify the syntax
+ * explicitly and use the matching parser: Windows drive/UNC/backslash-root
+ * paths use `path.win32`; POSIX paths use `path.posix`.
  * @param {unknown} recordPath - path recorded by the tool or delivery event.
  * @param {string | undefined} cwd - the Session's workspace root.
  * @returns {string | null} the normalized absolute path, or null when unresolvable.
@@ -113,8 +138,10 @@ export function mutationPath(name: string, argsRaw: unknown): string | null {
 export function resolveArtifactPath(recordPath: string, cwd: string | null | undefined) {
   const value = pathValue(recordPath)
   if (value === null) return null
-  if (path.isAbsolute(value)) return path.normalize(value)
-  if (typeof cwd === 'string' && path.isAbsolute(cwd)) return path.resolve(cwd, value)
+  if (isWindowsAbsolutePath(value)) return path.win32.normalize(value)
+  if (isPosixAbsolutePath(value)) return path.posix.normalize(value)
+  if (typeof cwd === 'string' && isWindowsAbsolutePath(cwd)) return path.win32.resolve(cwd, value)
+  if (typeof cwd === 'string' && isPosixAbsolutePath(cwd)) return path.posix.resolve(cwd, value)
   return null
 }
 
@@ -209,7 +236,7 @@ function upsertArtifact(artifacts: Map<string, ArtifactRow>, artifactPath: strin
   if (entry === undefined) {
     artifacts.set(artifactPath, {
       path: artifactPath,
-      name: path.basename(artifactPath),
+      name: artifactPathBasename(artifactPath),
       description: fact.description,
       presented: fact.presented === true,
       generated: fact.generated === true,

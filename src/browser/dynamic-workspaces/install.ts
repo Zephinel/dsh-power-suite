@@ -21,6 +21,8 @@ import { ACTIVE_PROJECT_DAYS, RECENT_SESSION_MINUTES } from '../../shared/protoc
 import type { Settings } from '../../shared/protocol.ts'
 import { ROUTES, browserRoute } from '../../shared/routes.ts'
 import { dwActivityFromProjections, dwEffectiveUpdatedAt, dwPendingSessionIds } from './activity.ts'
+import { attachSessionToWorkspace, createDynamicSessionForRow, openDynamicSession } from './session-actions.ts'
+import { usableWorkspacePreset } from '../workspace-presets/install.ts'
 import {
   DW_ATMOS_HUES,
   DW_ATMOS_PALETTES,
@@ -252,6 +254,7 @@ export interface DynamicWorkspacesSeatProps extends DynamicWorkspacesSeatHooks {
   uiWorkspace: DshUiWorkspaceService
   parentSessions: DshSessionsService
   contextMenus: DshContextMenuService
+  resolveWorkspacePreset: (workspaceId: string) => Promise<string | null>
   [key: string]: unknown
 }
 
@@ -269,6 +272,7 @@ export interface DynamicWorkspacesContext {
   sessions: DshSessionsService
   uiWorkspace: DshUiWorkspaceService
   contextMenus: DshContextMenuService
+  remote?: DshRemoteService
 }
 
 /** Stable services and cross-feature seats the browser entry owns. */
@@ -2917,7 +2921,7 @@ interface PanelWheelEvent {
      * @returns {object | null} portal group.
      */
     function DynamicWorkspaceSeat(props: DynamicWorkspacesSeatProps): ReactElement | null {
-      const { t, uiWorkspace, parentSessions, interruptedT, contextMenus } = props
+      const { t, uiWorkspace, parentSessions, interruptedT, contextMenus, resolveWorkspacePreset } = props
       const sessions = props.useSessions((state) => state)
       const statuses = props.useSessionStatus((state) => state)
       const workspaceSnapshot = props.useWorkspaces((state) => state)
@@ -3151,33 +3155,30 @@ interface PanelWheelEvent {
           finish()
         }
         const cwd = typeof row.cwd === 'string' && row.cwd.length > 0 ? row.cwd : null
-        if (parentSessions === null || parentSessions === undefined || typeof parentSessions.create !== 'function'
-          || (workspaceId === null && cwd === null)) {
+        if (workspaceId === null && cwd === null) {
           fallback()
           return
         }
-        const request: { workspaceId?: string, cwd?: string } = {}
-        if (workspaceId !== null) request.workspaceId = workspaceId
-        if (cwd !== null) request.cwd = cwd
-        Promise.resolve(parentSessions.create(request)).then((newSessionId) => {
+        Promise.resolve(createDynamicSessionForRow({
+          parentSessions,
+          resolveWorkspacePreset,
+          attachSession: (sessionId, targetWorkspaceId) => attachSessionToWorkspace(appUrl, sessionId, targetWorkspaceId),
+          notifyAttachFailed: () => {
+            if (contextMenus !== null && contextMenus !== undefined && typeof contextMenus.notify === 'function') {
+              contextMenus.notify(t('row.attachFailed'))
+            }
+          }
+        }, { workspaceId, cwd })).then((newSessionId) => {
           if (typeof newSessionId !== 'string' || newSessionId.length === 0) {
             fallback()
             return
           }
-          try {
-            if (uiWorkspace !== null && uiWorkspace !== undefined && typeof uiWorkspace.openSession === 'function') {
-              uiWorkspace.openSession(newSessionId)
-            } else {
-              fallback()
-            }
-          } catch {
-            fallback()
-          }
+          openDynamicSession(uiWorkspace, newSessionId, fallback)
           finish()
         }, () => {
           fallback()
         })
-      }, [parentSessions, uiWorkspace])
+      }, [parentSessions, uiWorkspace, resolveWorkspacePreset, contextMenus, t])
 
       // The card pin is this panel's own fixed state, shared through the Host so
       // it follows the user across every paired browser/device but never imports
@@ -3989,6 +3990,12 @@ interface PanelWheelEvent {
      */
     function installDynamicWorkspaces(ctx: DynamicWorkspacesContext): void {
       const t = ctx.locale.bind(DW_NS)
+      const resolveWorkspacePreset = (workspaceId: string): Promise<string | null> => {
+        const remote = ctx.remote
+        return remote === undefined
+          ? Promise.resolve(null)
+          : usableWorkspacePreset({ remote }, appUrl, workspaceId)
+      }
       ctx.effect(() => ctx.locale.register(DW_NS, { en: DW_EN, zh: DW_ZH }), 'power-suite: dynamic-workspaces dictionaries')
       ctx.effect(() => {
         const style = document.createElement('style')
@@ -4006,6 +4013,7 @@ interface PanelWheelEvent {
         uiWorkspace: ctx.uiWorkspace,
         parentSessions: ctx.sessions,
         contextMenus: ctx.contextMenus,
+        resolveWorkspacePreset,
         interruptedT: ctx.locale.bind(interruptedNamespace)
       }))), 'power-suite: dynamic-workspaces seat')
       // The card row "..." menu is the shared native context-menu popup. This

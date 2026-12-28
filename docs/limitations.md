@@ -24,6 +24,14 @@
 - **Provided rows need the attachment service.** A Host composition without the
   durable attachment store omits provided rows entirely instead of showing
   broken ones, and compositions without that service cannot serve their bytes.
+- **Remote workspace files need DSH's workspaceFiles service.** With a
+  `sessionId`, workspace artifact metadata, bytes, previews and Quick Look use
+  that service's authorized Session scope and `hostId`; a composition without
+  the service can only read local files and refuses a request naming an
+  execution host. The Session's authorized host and the requested `hostId`
+  must match, and unavailable or unauthorized hosts fail instead of falling
+  back to the local filesystem. Provided attachments remain local to the Host's
+  attachment store.
 - **Only images get a list thumbnail.** Non-image provided files show the file
   icon in the list. Quick Look previews provided images, media, and text-like
   files, but provided PDF/Office/archive files show its unavailable state.
@@ -264,9 +272,15 @@
   Session. Error/limit classification is covered by Host tests; a live
   error-ended Session was used to verify the badge/triangle path.
 - **New session may fall back to the Workspace default directory.** The row
-  action creates a blank Session in that row's own `cwd`; if the directory or
-  Session creation is unavailable it falls back to the Workspace New Session, so
-  the new Session can land elsewhere than the row's directory.
+  action creates a blank Session in that row's own `cwd`, names the Workspace's
+  usable default preset when one is set, and asks the plugin Host to attach the
+  Session to the Workspace through DSH's `Workspace.attachSession()` API. If
+  creation or the directory is unavailable it falls back to the Workspace New
+  Session, so the new Session can land elsewhere than the row's directory. If
+  creation succeeds but the attach route still fails after one retry, the
+  same-folder Session still opens, the card notifies that it could not be
+  attached to the Workspace, and the Session may not appear under that Workspace
+  until moved.
 - **Parent disclosure state is per page.** Each parent's show/hide of its
   subagent children is not persisted; only the two bucket folds are.
 - **Current highlight is decorative.** The open Session's card row, its owning
@@ -346,7 +360,7 @@
   left the card's retention window, so the visible symptom is gone; fresh
   installs and Sessions touched after the ledger fix are unaffected.
 - **Activity comes from the Session projection, with a one-time backfill.** The
-  `powerSuiteActivity` state folds committed event times for the 55-type
+  `powerSuiteActivity` state folds committed event times for the 56-type
   allowlist from the Session's `createdAt`; explicit metadata types, seed
   variants and unknown future/plugin events do not advance it, so a new activity
   type can be under-reported until the allowlist grows. A fork ignores its

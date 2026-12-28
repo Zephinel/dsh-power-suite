@@ -18,9 +18,10 @@ cannot compose a Session (a broken declaration) are listed but disabled.
 
 - Every new-conversation entry in DSH: the sidebar **New Session** and
   its per-Workspace button, the `New Session` header button, and the hero
-  Workspace picker. The browser names the Workspace preset on the create
-  request, so the Session header records it as the creation fact and a reused
-  blank keeps it instead of resetting to the global default.
+  Workspace picker, plus the **Dynamic Workspaces** card's row **New session**
+  action. The browser names the Workspace preset on the create request, so the
+  Session header records it as the creation fact and a reused blank keeps it
+  instead of resetting to the global default.
 - The Host-side path is **best-effort**: for a Session created by a path that
   does not name a preset, the Host applies the choice only when the Session's
   Workspace membership is already recorded when `agent/created` fires (for

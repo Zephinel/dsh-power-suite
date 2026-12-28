@@ -36,6 +36,7 @@ import type {
   QuickLookCacheEntry,
   QuickLookData,
   QuickLookEntry,
+  QuickLookPathEntry,
   QuickLookPhase,
   QuickLookPoint,
   QuickLookProvidedEntry,
@@ -130,6 +131,9 @@ let quickLookLabels: QuickLookLabels = { ...DEFAULT_LABELS }
 /** Bound once by {@link installQuickLook}; read by the render/fetch helpers. */
 let quickLookDeps: HoverQuickLookDeps | null = null
 
+/** Session and execution-host scope for a workspace file URL. */
+type QuickLookUrlScope = Pick<QuickLookPathEntry, 'sessionId' | 'hostId'>
+
 const quickLookState: QuickLookState = {
   card: null,
   current: null,
@@ -191,15 +195,57 @@ function saveQuickLookSize(width: number, height: number): void {
  * @param path - absolute file path.
  * @param name - display file name.
  * @param disposition - inline rendering or download.
+ * @param scope - Session and execution host for a workspace file.
  * @returns the URL.
  */
-function artifactRawUrl(path: string, name: string, disposition: 'inline' | 'attachment'): string {
+function artifactRawUrl(
+  path: string,
+  name: string,
+  disposition: 'inline' | 'attachment',
+  scope?: QuickLookUrlScope
+): string {
   const deps = quickLookApi()
   const url = new URL(deps.appUrl(deps.rawRoute))
   url.searchParams.set('path', path)
   url.searchParams.set('name', name)
   url.searchParams.set('disposition', disposition)
+  if (typeof scope?.sessionId === 'string' && scope.sessionId.length > 0) {
+    url.searchParams.set('sessionId', scope.sessionId)
+  }
+  if (typeof scope?.hostId === 'string' && scope.hostId.length > 0) {
+    url.searchParams.set('hostId', scope.hostId)
+  }
   return url.href
+}
+
+/** Build a URL scope from non-empty Session and host attributes. */
+function quickLookScopeOfAttrs(sessionId: string | null, hostId: string | null): QuickLookUrlScope {
+  const scope: QuickLookUrlScope = {}
+  if (typeof sessionId === 'string' && sessionId.length > 0) scope.sessionId = sessionId
+  if (typeof hostId === 'string' && hostId.length > 0) scope.hostId = hostId
+  return scope
+}
+
+/** Read the Session/host scope an artifact row was rendered with. */
+function quickLookArtifactScope(element: QuickLookElement): QuickLookUrlScope {
+  const sessionId = element.getAttribute('data-artifact-session')
+    ?? element.closest('[data-sidebar-right-session]')?.getAttribute('data-sidebar-right-session')
+    ?? null
+  return quickLookScopeOfAttrs(sessionId, element.getAttribute('data-artifact-host'))
+}
+
+/** Read the Session/host scope of a native Files-page row. */
+function quickLookFileRowScope(element: QuickLookElement): QuickLookUrlScope {
+  const sessionId = element.closest('[data-sidebar-right-session]')?.getAttribute('data-sidebar-right-session') ?? null
+  const page = element.closest('[data-files-page]')
+  const hostId = page?.querySelector('[data-ps-files-host]')?.getAttribute('data-ps-files-host') ?? null
+  return quickLookScopeOfAttrs(sessionId, hostId)
+}
+
+/** Read the URL scope of a path entry. */
+function quickLookEntryScope(entry: QuickLookEntry): QuickLookUrlScope {
+  if (entry.provided === true) return {}
+  return quickLookScopeOfAttrs(entry.sessionId ?? null, entry.hostId ?? null)
 }
 
 /**
@@ -306,7 +352,12 @@ function quickLookRowAt(target: unknown): QuickLookEntry | null {
   if (artifact !== null) {
     const path = artifact.getAttribute('data-artifact-path')
     if (path !== null) {
-      return { element: artifact, path, name: artifact.getAttribute('data-artifact-name') ?? quickLookBasename(path) }
+      return {
+        element: artifact,
+        path,
+        name: artifact.getAttribute('data-artifact-name') ?? quickLookBasename(path),
+        ...quickLookArtifactScope(artifact)
+      }
     }
   }
   const provided = target.closest('li[data-artifact-provided="true"]')
@@ -339,7 +390,7 @@ function quickLookRowAt(target: unknown): QuickLookEntry | null {
   if (file !== null && file.closest('[data-files-navigator]') !== null) {
     const path = file.getAttribute('data-files-path')
     if (path === null || path === '') return null
-    return { element: file, path, name: quickLookBasename(path) }
+    return { element: file, path, name: quickLookBasename(path), ...quickLookFileRowScope(file) }
   }
   return null
 }
@@ -639,7 +690,7 @@ function renderQuickLookActions(entry: QuickLookEntry, card: QuickLookElement): 
     ? entry.downloadUrl
     : entry.downloadUrl !== undefined
       ? entry.downloadUrl
-      : artifactRawUrl(entry.path, entry.name, 'attachment')
+      : artifactRawUrl(entry.path, entry.name, 'attachment', quickLookEntryScope(entry))
   download.download = entry.name
   download.appendChild(quickLookSvg(icons.download, 18))
   actions.appendChild(download)
@@ -686,7 +737,7 @@ function buildQuickLookLayer(entry: QuickLookEntry, data: QuickLookData | undefi
     ? entry.inlineUrl
     : entry.inlineUrl !== undefined
       ? entry.inlineUrl
-      : artifactRawUrl(entry.path, entry.name, 'inline')
+      : artifactRawUrl(entry.path, entry.name, 'inline', quickLookEntryScope(entry))
   if (data.kind === 'image') {
     const image = document.createElement('img')
     image.className = 'dsa-quicklook-image'
@@ -712,7 +763,11 @@ function buildQuickLookLayer(entry: QuickLookEntry, data: QuickLookData | undefi
   } else if (data.kind === 'text') {
     const isMarkdown = /\.(md|markdown)$/i.test(entry.name) || (typeof data.mime === 'string' && data.mime.startsWith('text/markdown'))
     if (isMarkdown) {
-      layer.appendChild(renderQuickLookMarkdown(data.text ?? '', entry, artifactRawUrl))
+      layer.appendChild(renderQuickLookMarkdown(
+        data.text ?? '',
+        entry,
+        (path, name, disposition) => artifactRawUrl(path, name, disposition, quickLookEntryScope(entry))
+      ))
     } else {
       const language = languageForFile(entry.name)
       if (language === '') {
@@ -871,7 +926,10 @@ async function requestQuickLookData(entry: QuickLookEntry): Promise<QuickLookDat
   const controller = new AbortController()
   quickLookState.abort = controller
   try {
+    const scope = quickLookEntryScope(entry)
     const query = 'path=' + encodeURIComponent(entry.path) + '&name=' + encodeURIComponent(entry.name)
+      + (scope.sessionId === undefined ? '' : '&sessionId=' + encodeURIComponent(scope.sessionId))
+      + (scope.hostId === undefined ? '' : '&hostId=' + encodeURIComponent(scope.hostId))
     const init: RequestInit & { priority: string } = {
       signal: controller.signal,
       credentials: 'same-origin',

@@ -106,7 +106,7 @@ html[data-psa-active="true"] .psa-layer{z-index:110}
 .psa-segmented-option:focus-visible{outline:none}
 .psa-settings-row{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:9px 0}
 .psa-settings-row-label{color:var(--dsw-static-neutral-bluish-00,#f5f6f8);white-space:nowrap}
-.psa-settings-popover{position:fixed;box-sizing:border-box;z-index:46;padding:12px;border:0;border-radius:14px;background:var(--dsw-hovercard-bg,#2C2C2E);color:var(--dsw-static-neutral-bluish-00,#f5f6f8);box-shadow:var(--dsw-elevation-lv3,var(--dsw-shadow-lv3,0 12px 32px rgba(0,0,0,.35)));font-family:inherit;font-size:12px;line-height:18px;pointer-events:auto;animation:psa-modifier-in 120ms var(--ds-ease-out,ease-out)}
+.psa-settings-popover{position:fixed;box-sizing:border-box;z-index:46;padding:12px;border:0;border-radius:14px;background:var(--dsw-alias-hovercard-bg,#2C2C2E);color:var(--dsw-static-neutral-bluish-00,#f5f6f8);box-shadow:var(--dsw-shadow-lv3,0 12px 32px rgba(0,0,0,.35));font-family:inherit;font-size:12px;line-height:18px;pointer-events:auto;animation:psa-modifier-in 120ms var(--ds-ease-in-out,ease-out)}
 .psa-settings-title{font-size:12.5px;font-weight:500;margin:0 0 10px}
 .psa-settings-feedback{min-height:16px;margin-top:8px;color:var(--dsw-alias-state-warn-primary,#ffc46b);font-size:11.5px;line-height:16px}
 .psa-settings-note{margin-top:4px;color:rgba(255,255,255,.62);font-size:11.5px;line-height:16px}
@@ -228,13 +228,14 @@ html[data-psa-active="true"] .psa-layer{z-index:110}
    below paints the same shell surface/label tokens). Do not use the small tooltip bubble
    token here: --dsw-alias-tooltip-bg flips to #43454a in the dark theme and would
    diverge from the native hover card. */
-.psa-popover,.psa-detail-card,.psa-note-editor{background:var(--dsw-hovercard-bg,#2C2C2E);border:0;box-shadow:var(--dsw-shadow-lv3,none);backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--dsw-alias-label-primary,#f9fafb)}
+.psa-popover,.psa-detail-card,.psa-note-editor{background:var(--dsw-alias-hovercard-bg,#2C2C2E);border:0;box-shadow:var(--dsw-shadow-lv3,none);backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--dsw-alias-label-primary,#f9fafb)}
 /* Light theme: the annotation floating surfaces follow the shell surface/label
    tokens, matching the native session-row hover card (owner decision). Dark
    keeps the original #2C2C2E recipe byte-identical through the fallback values. */
 body:not([data-ds-dark-theme]) .psa-popover,
 body:not([data-ds-dark-theme]) .psa-detail-card,
 body:not([data-ds-dark-theme]) .psa-note-editor,
+body:not([data-ds-dark-theme]) .psa-chip-preview,
 body:not([data-ds-dark-theme]) .psa-settings-popover{
   --dsw-static-neutral-bluish-00:var(--dsw-alias-label-primary,#0f1115);
   --dsw-static-neutral-bluish-300:var(--dsw-alias-label-secondary,#61666b);
@@ -261,10 +262,10 @@ body:not([data-ds-dark-theme]) .psa-settings-popover{
 .psa-popover .psa-detail-danger,.psa-detail-card .psa-detail-danger{color:var(--dsw-alias-state-error-secondary,var(--dsw-alias-state-error-primary))}
 /* A3/T21: composer reference-chip hover preview. Same native hover-card recipe as
    the detail card, pointer-transparent so it never traps the pointer. */
-.psa-chip-delete{position:fixed;z-index:48;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-bg-layer-2,var(--dsw-hovercard-bg,#2C2C2E));color:var(--dsw-alias-label-secondary);box-shadow:var(--dsw-shadow-lv2,none);cursor:pointer;pointer-events:auto}
-.psa-chip-delete:hover{background:var(--dsw-alias-bg-layer-3,var(--dsw-hovercard-bg,#2C2C2E));color:var(--dsw-alias-label-primary)}
+.psa-chip-delete{position:fixed;z-index:48;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-hovercard-bg,#2C2C2E));color:var(--dsw-alias-label-secondary);box-shadow:var(--dsw-shadow-lv2,none);cursor:pointer;pointer-events:auto}
+.psa-chip-delete:hover{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-hovercard-bg,#2C2C2E));color:var(--dsw-alias-label-primary)}
 .psa-chip-delete:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
-.psa-chip-preview{position:fixed;box-sizing:border-box;width:320px;max-height:min(52vh,380px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-hovercard-bg,#2C2C2E);box-shadow:var(--dsw-shadow-lv3,none);color:var(--dsw-static-neutral-bluish-00);font-family:inherit;font-size:12px;line-height:17px;pointer-events:none;z-index:47}
+.psa-chip-preview{position:fixed;box-sizing:border-box;width:320px;max-height:min(52vh,380px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-hovercard-bg,#2C2C2E);box-shadow:var(--dsw-shadow-lv3,none);color:var(--dsw-static-neutral-bluish-00);font-family:inherit;font-size:12px;line-height:17px;pointer-events:none;z-index:47}
 .psa-chip-preview-head{display:flex;align-items:center;gap:6px}
 .psa-chip-preview-title{flex:1;min-width:0;font-weight:500;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .psa-chip-preview-requirement{white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow:auto;padding:4px 6px;border-radius:var(--dsw-radius-sm,6px);background:color-mix(in srgb,var(--dsw-static-neutral-bluish-00) 8%,transparent)}

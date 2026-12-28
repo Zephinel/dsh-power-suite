@@ -3,9 +3,12 @@ import { test } from 'node:test'
 import {
   artifactContentSecurityPolicy,
   artifactKind,
+  artifactPathBasename,
   contentDisposition,
   foldArtifacts,
   foldUserAttachments,
+  isPosixAbsolutePath,
+  isWindowsAbsolutePath,
   mutationPath,
   previewKindOf,
   resolveArtifactPath,
@@ -205,6 +208,44 @@ test('absolute detection and mutation argument extraction', () => {
   assert.equal(mutationPath('write', args({ file_path: '/x' })), null)
   assert.equal(mutationPath('edit', args({ file_path: '/x', old_string: 'a', new_string: 'a' })), null)
   assert.equal(mutationPath('bash', args({ command: 'touch /x' })), null)
+})
+
+test('remote Windows and UNC artifact paths resolve regardless of the Host OS', () => {
+  assert.equal(resolveArtifactPath('C:\\work\\out.txt', undefined), 'C:\\work\\out.txt')
+  assert.equal(resolveArtifactPath('D:/work/out.txt', undefined), 'D:\\work\\out.txt')
+  assert.equal(resolveArtifactPath('out.txt', 'C:\\work'), 'C:\\work\\out.txt')
+  assert.equal(resolveArtifactPath('\\\\server\\share\\out.txt', undefined), '\\\\server\\share\\out.txt')
+  const artifacts = foldArtifacts([
+    event(1, 'deliverables/presented', {
+      turn: 1,
+      files: [{ path: 'out.txt', description: 'Remote Windows output' }]
+    })
+  ], 'C:\\work')
+  assert.equal(artifacts.length, 1)
+  assert.equal(artifacts[0].path, 'C:\\work\\out.txt')
+  assert.equal(artifacts[0].name, 'out.txt')
+})
+
+test('POSIX paths stay POSIX and literal backslashes stay in the filename', () => {
+  assert.equal(isPosixAbsolutePath('/home/user/out.txt'), true)
+  assert.equal(isWindowsAbsolutePath('/home/user/out.txt'), false)
+  assert.equal(isPosixAbsolutePath('//server/share/out.txt'), false)
+  assert.equal(isWindowsAbsolutePath('//server/share/out.txt'), true)
+  assert.equal(isPosixAbsolutePath('C:\\work\\out.txt'), false)
+  assert.equal(isWindowsAbsolutePath('C:\\work\\out.txt'), true)
+  assert.equal(artifactPathBasename('/home/user/a\\b.txt'), 'a\\b.txt')
+  assert.equal(artifactPathBasename('C:\\work\\out.txt'), 'out.txt')
+  assert.equal(resolveArtifactPath('/home/user/out.txt', '/home/user'), '/home/user/out.txt')
+  assert.equal(resolveArtifactPath('out.txt', '/home/user'), '/home/user/out.txt')
+  const artifacts = foldArtifacts([
+    event(1, 'deliverables/presented', {
+      turn: 1,
+      files: [{ path: '/home/user/a\\b.txt', description: 'Backslash filename' }]
+    })
+  ], '/home/user')
+  assert.equal(artifacts.length, 1)
+  assert.equal(artifacts[0].path, '/home/user/a\\b.txt')
+  assert.equal(artifacts[0].name, 'a\\b.txt')
 })
 
 test('user-provided attachments fold newest first with a prompt ordinal', () => {

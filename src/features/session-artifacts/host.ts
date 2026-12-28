@@ -21,11 +21,10 @@
  * adds authority beyond the Session APIs the same browser can already call.
  */
 
-import { type HostContext, type SessionSnapshot } from '../../host/context.ts'
+import { type FsTarget, type HostContext, type SessionSnapshot } from '../../host/context.ts'
 import type { ArtifactRow, AttachmentRow } from './artifact-index.ts'
 import { isAttachmentRow } from './artifact-index.ts'
 import { Buffer } from 'node:buffer'
-import path from 'node:path'
 import { errorCode, errorMessage } from '../../host/errors.ts'
 import {
   ATTACHMENT_ROUTE,
@@ -34,9 +33,12 @@ import {
   RAW_ROUTE,
   artifactContentSecurityPolicy,
   artifactKind,
+  artifactPathBasename,
   contentDisposition,
   foldArtifacts,
   foldUserAttachments,
+  isPosixAbsolutePath,
+  isWindowsAbsolutePath,
   previewKindOf,
   sortArtifactsNewestFirst
 } from './artifact-index.ts'
@@ -73,6 +75,80 @@ function attachmentCapability(ctx: HostContext): AttachmentService | null {
   } catch {
     return null
   }
+}
+
+/** One execution host authorized for a Session's workspace files. */
+type WorkspaceFileHost =
+  | { readonly kind: 'local' }
+  | { readonly kind: 'exec-host', readonly id: string }
+
+/** The Session's authorized workspace roots, resolved through workspaceFiles.scopeOf(). */
+interface WorkspaceFileScope {
+  readonly sessionId: string
+  readonly roots: readonly { readonly host: WorkspaceFileHost }[]
+}
+
+/** Target host and absolute path as workspaceFiles addresses them. */
+interface WorkspaceLocation {
+  readonly hostId?: string
+  readonly path: string
+}
+
+/** Identity and size of one file reported by workspaceFiles.stat(). */
+interface WorkspaceFileStat {
+  readonly absolutePath: string
+  readonly version: string
+  readonly bytes?: number
+}
+
+/** A byte window returned by workspaceFiles.readBytes(). */
+interface WorkspaceFileBytes {
+  readonly data: Uint8Array
+  readonly bytes?: number
+}
+
+/**
+ * The workspace-file capability, when this composition provides it.
+ *
+ * Files of a Session running on an execution host are only reachable through
+ * this service: local ctx.fs has neither the remote host nor the Session's
+ * authorization scope. Older compositions without the service keep the local
+ * fallback, but a request naming a hostId is refused rather than read locally.
+ */
+interface WorkspaceFilesService {
+  scopeOf(sessionId: string, signal?: AbortSignal): Promise<WorkspaceFileScope | undefined>
+  stat(scope: WorkspaceFileScope, location: WorkspaceLocation, signal: AbortSignal): Promise<WorkspaceFileStat>
+  readBytes(
+    scope: WorkspaceFileScope,
+    location: WorkspaceLocation,
+    options: { range?: { offset?: number, length?: number } },
+    signal: AbortSignal
+  ): Promise<WorkspaceFileBytes>
+}
+
+function workspaceFilesCapability(ctx: HostContext): WorkspaceFilesService | null {
+  try {
+    return (ctx.get('workspaceFiles') ?? null) as WorkspaceFilesService | null
+  } catch {
+    return null
+  }
+}
+
+/** Where one workspace artifact is read from. */
+type ArtifactFileAccess =
+  | { readonly kind: 'local' }
+  | {
+    readonly kind: 'workspace'
+    readonly service: WorkspaceFilesService
+    readonly scope: WorkspaceFileScope
+    /** null selects the local host, omitted from WorkspaceLocation. */
+    readonly hostId: string | null
+  }
+
+/** Current local target or remote metadata for one artifact. */
+interface ArtifactFileStat {
+  readonly size?: number
+  readonly target?: FsTarget
 }
 
 /**
@@ -176,6 +252,181 @@ function sendJson(status: number, payload: unknown) {
   })
 }
 
+/** Build one coded failure the route-level mapper understands. */
+function artifactError(code: string, message: string): Error & { code: string } {
+  const error = new Error(message) as Error & { code: string }
+  error.code = code
+  return error
+}
+
+/** Whether a path is absolute on either the local or a remote host's path syntax. */
+function isArtifactAbsolutePath(value: string) {
+  return isPosixAbsolutePath(value) || isWindowsAbsolutePath(value)
+}
+
+/** Map one workspaceFiles failure to a typed route response. */
+function artifactFailureResponse(
+  request: Request,
+  error: unknown,
+  fallback: { status: number, code: string, message: string, expose?: boolean }
+) {
+  if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
+  const code = errorCode(error)
+  if (code === 'SESSION_QUERY_SESSION_NOT_FOUND') {
+    return sendJson(404, { code: 'session-not-found', message: 'Session not found' })
+  }
+  if (code === 'workspace-file/host-not-authorized') {
+    return sendJson(403, { code: 'host-not-authorized', message: 'Execution host is not authorized for this Session' })
+  }
+  if (code === 'workspace-file/host-unavailable') {
+    return sendJson(503, { code: 'host-unavailable', message: 'Session execution host is unavailable' })
+  }
+  if (code === 'workspace-file/not-found') {
+    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
+  }
+  if (code === 'workspace-file/not-regular-file') {
+    return sendJson(400, { code: 'not-regular-file', message: 'Artifact is not a regular file' })
+  }
+  if (code === 'workspace-file/too-large' || code === 'FS_TOO_LARGE') {
+    return sendJson(413, { code: 'too-large', message: 'Artifact exceeds the accepted size limit' })
+  }
+  if (code === 'gateway/bad-request') {
+    return sendJson(400, { code: 'bad-request', message: errorMessage(error) ?? 'Invalid file request' })
+  }
+  return sendJson(fallback.status, {
+    code: fallback.code,
+    message: fallback.expose === true ? (errorMessage(error) ?? fallback.message) : fallback.message
+  })
+}
+
+/** Parse an optional hostId, rejecting the empty/NUL forms the Host service refuses. */
+function readRequestedHostId(url: URL): { value: string | null } | null {
+  const raw = url.searchParams.get('hostId')
+  if (raw === null) return { value: null }
+  if (raw.trim().length === 0 || raw.includes('\u0000')) return null
+  return { value: raw }
+}
+
+/** Select the host a workspaceFiles location must name from the authorized roots. */
+function selectArtifactHostId(scope: WorkspaceFileScope, requestedHostId: string | null): string | null {
+  if (requestedHostId !== null) {
+    const matched = scope.roots.some((root) =>
+      root.host.kind === 'exec-host' && root.host.id === requestedHostId)
+    if (!matched) {
+      throw artifactError('workspace-file/host-not-authorized', 'Execution host is not authorized for this Session')
+    }
+    return requestedHostId
+  }
+  const localRoots = scope.roots.filter((root) => root.host.kind === 'local').length
+  const execHosts = new Set(scope.roots.flatMap((root) =>
+    root.host.kind === 'exec-host' ? [root.host.id] : []))
+  if (localRoots > 0 && execHosts.size === 0) return null
+  if (localRoots === 0 && execHosts.size === 1) return [...execHosts][0] ?? null
+  if (localRoots === 0 && execHosts.size === 0) {
+    throw artifactError('workspace-file/host-unavailable', 'Session execution host could not be verified')
+  }
+  throw artifactError('gateway/bad-request', 'Session has multiple possible file hosts')
+}
+
+/**
+ * Resolve where a Session's workspace artifacts can be read.
+ *
+ * A request without sessionId keeps the legacy local route behavior. With a
+ * sessionId and the workspaceFiles service, every read uses that service and
+ * the Session's authorized scope, so leaving out hostId still selects a remote
+ * Session's execution host. A hostId without the service is refused.
+ */
+async function resolveArtifactAccess(
+  ctx: HostContext,
+  sessionId: string | null,
+  requestedHostId: string | null,
+  signal: AbortSignal
+): Promise<ArtifactFileAccess> {
+  if (sessionId === null) {
+    if (requestedHostId !== null) {
+      throw artifactError('gateway/bad-request', 'hostId requires sessionId')
+    }
+    return { kind: 'local' }
+  }
+  const service = workspaceFilesCapability(ctx)
+  if (service === null) {
+    if (requestedHostId !== null) {
+      throw artifactError('workspace-file/host-unavailable', 'Workspace file service is not available')
+    }
+    return { kind: 'local' }
+  }
+  const scope = await service.scopeOf(sessionId, signal)
+  if (scope === undefined) {
+    throw artifactError('SESSION_QUERY_SESSION_NOT_FOUND', 'Session not found')
+  }
+  return {
+    kind: 'workspace',
+    service,
+    scope,
+    hostId: selectArtifactHostId(scope, requestedHostId)
+  }
+}
+
+/** Address one workspace resolved path on the selected host. */
+function artifactLocation(access: Extract<ArtifactFileAccess, { kind: 'workspace' }>, rawPath: string): WorkspaceLocation {
+  return access.hostId === null ? { path: rawPath } : { hostId: access.hostId, path: rawPath }
+}
+
+/** Stat one workspace artifact, through workspaceFiles when the Session is scoped. */
+async function statArtifactFile(
+  ctx: HostContext,
+  access: ArtifactFileAccess,
+  rawPath: string,
+  signal: AbortSignal
+): Promise<ArtifactFileStat> {
+  if (access.kind === 'workspace') {
+    const info = await access.service.stat(access.scope, artifactLocation(access, rawPath), signal)
+    return { size: typeof info.bytes === 'number' ? info.bytes : undefined }
+  }
+  const target = await ctx.fs.resolve(rawPath, { signal })
+  const info = await ctx.fs.stat(target, signal)
+  if (info === undefined) throw artifactError('workspace-file/not-found', 'Artifact not available')
+  if (info.type !== 'file') throw artifactError('workspace-file/not-regular-file', 'Artifact is not a regular file')
+  return { size: typeof info.size === 'number' ? info.size : undefined, target }
+}
+
+/** Read a complete workspace artifact within the route's byte limit. */
+async function readArtifactBytes(
+  ctx: HostContext,
+  access: ArtifactFileAccess,
+  rawPath: string,
+  stat: ArtifactFileStat,
+  maxBytes: number,
+  signal: AbortSignal
+): Promise<Uint8Array> {
+  if (access.kind === 'workspace') {
+    const result = await access.service.readBytes(access.scope, artifactLocation(access, rawPath), {}, signal)
+    if (result.data.byteLength > maxBytes) {
+      throw artifactError('workspace-file/too-large', 'Artifact exceeds the response limit')
+    }
+    return result.data
+  }
+  if (stat.target === undefined) throw artifactError('workspace-file/not-found', 'Artifact not available')
+  return ctx.fs.readBytes(stat.target, signal, maxBytes)
+}
+
+/** Read a bounded byte window of one workspace artifact. */
+async function readArtifactRange(
+  ctx: HostContext,
+  access: ArtifactFileAccess,
+  rawPath: string,
+  stat: ArtifactFileStat,
+  range: { offset: number, length: number },
+  signal: AbortSignal
+): Promise<Uint8Array> {
+  if (access.kind === 'workspace') {
+    const result = await access.service.readBytes(access.scope, artifactLocation(access, rawPath), { range }, signal)
+    return result.data
+  }
+  if (stat.target === undefined) throw artifactError('workspace-file/not-found', 'Artifact not available')
+  return ctx.fs.readByteRange(stat.target, range, signal)
+}
+
 /**
  * Build one user-provided attachment row with its current size and existence.
  * @param {Record<string, unknown>} ctx - Host context carrying the filesystem.
@@ -219,10 +470,16 @@ async function collectProvidedArtifact(ctx: HostContext, attachments: Attachment
  * Fold one Session log into the artifact list this Host can currently serve.
  * @param {Record<string, unknown>} ctx - Host context carrying the filesystem.
  * @param {Record<string, unknown>} snapshot - the Session log snapshot to fold.
+ * @param {ArtifactFileAccess} access - local filesystem or the Session's workspaceFiles scope.
  * @param {AbortSignal} signal - request cancellation.
  * @returns {Promise<Array<Record<string, unknown>>>} artifact rows with live file metadata.
  */
-async function collectArtifacts(ctx: HostContext, snapshot: SessionSnapshot, signal: AbortSignal) {
+async function collectArtifacts(
+  ctx: HostContext,
+  snapshot: SessionSnapshot,
+  access: ArtifactFileAccess,
+  signal: AbortSignal
+) {
   const attachments = attachmentCapability(ctx)
   const artifacts: Array<ArtifactRow | AttachmentRow> = [
     ...foldArtifacts(snapshot.events, snapshot.session.cwd),
@@ -243,12 +500,17 @@ async function collectArtifacts(ctx: HostContext, snapshot: SessionSnapshot, sig
     let size
     let missing = false
     try {
-      const target = await ctx.fs.resolve(artifact.path, { signal })
-      const info = await ctx.fs.stat(target, signal)
-      if (info === undefined || info.type !== 'file') missing = true
-      else size = info.size
-    } catch {
-      missing = true
+      const info = await statArtifactFile(ctx, access, artifact.path, signal)
+      size = info.size
+    } catch (error: unknown) {
+      const code = errorCode(error)
+      if (code === 'workspace-file/not-found'
+        || code === 'workspace-file/not-regular-file'
+        || code === 'ENOENT') {
+        missing = true
+      } else {
+        throw error
+      }
     }
     rows.push({
       ...artifact,
@@ -273,6 +535,10 @@ async function handleList(ctx: HostContext, request: Request) {
   if (sessionId === null || sessionId.trim().length === 0) {
     return sendJson(400, { code: 'bad-request', message: 'sessionId is required' })
   }
+  const requestedHostId = readRequestedHostId(url)
+  if (requestedHostId === null) {
+    return sendJson(400, { code: 'bad-request', message: 'hostId must be non-empty and contain no NUL' })
+  }
   let origin = null
   try {
     origin = ctx.webServer.getOrigin()
@@ -281,22 +547,22 @@ async function handleList(ctx: HostContext, request: Request) {
   }
   let artifacts
   let workspaceRoot = null
+  let access: ArtifactFileAccess = { kind: 'local' }
   try {
     const snapshot = await ctx.sessionQuery.readSession(sessionId)
     workspaceRoot = snapshot.session.cwd ?? null
-    artifacts = await collectArtifacts(ctx, snapshot, request.signal)
+    access = await resolveArtifactAccess(ctx, sessionId, requestedHostId.value, request.signal)
+    artifacts = await collectArtifacts(ctx, snapshot, access, request.signal)
   } catch (error: unknown) {
-    if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
-    const code = errorCode(error)
-    if (code === 'SESSION_QUERY_SESSION_NOT_FOUND') {
-      return sendJson(404, { code: 'session-not-found', message: 'Session not found' })
-    }
-    return sendJson(500, {
+    return artifactFailureResponse(request, error, {
+      status: 500,
       code: 'list-failed',
-      message: errorMessage(error) ?? 'Session artifacts unavailable'
+      message: 'Session artifacts unavailable',
+      expose: true
     })
   }
-  return sendJson(200, { sessionId, origin, workspaceRoot, artifacts })
+  const hostId = access.kind === 'workspace' ? access.hostId : null
+  return sendJson(200, { sessionId, origin, workspaceRoot, hostId, artifacts })
 }
 
 /**
@@ -311,33 +577,38 @@ async function handleRaw(ctx: HostContext, request: Request) {
   if (rawPath === null || rawPath.trim().length === 0) {
     return sendJson(400, { code: 'bad-request', message: 'path is required' })
   }
-  if (!path.isAbsolute(rawPath)) {
+  if (!isArtifactAbsolutePath(rawPath)) {
     return sendJson(400, { code: 'bad-request', message: 'path must be absolute' })
+  }
+  const requestedSessionId = url.searchParams.get('sessionId')
+  const sessionId = typeof requestedSessionId === 'string' && requestedSessionId.trim().length > 0
+    ? requestedSessionId
+    : null
+  const requestedHostId = readRequestedHostId(url)
+  if (requestedHostId === null) {
+    return sendJson(400, { code: 'bad-request', message: 'hostId must be non-empty and contain no NUL' })
   }
   const disposition = url.searchParams.get('disposition') === 'attachment' ? 'attachment' : 'inline'
   const requestedName = url.searchParams.get('name')
   const name = typeof requestedName === 'string' && requestedName.length > 0
-    ? path.basename(requestedName)
-    : path.basename(rawPath)
-  let target
+    ? artifactPathBasename(requestedName)
+    : artifactPathBasename(rawPath)
+  let access
   let info
   try {
-    target = await ctx.fs.resolve(rawPath, { signal: request.signal })
-    info = await ctx.fs.stat(target, request.signal)
-  } catch {
-    if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
-    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
-  }
-  if (info === undefined) {
-    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
-  }
-  if (info.type !== 'file') {
-    return sendJson(400, { code: 'bad-request', message: 'Artifact is not a regular file' })
+    access = await resolveArtifactAccess(ctx, sessionId, requestedHostId.value, request.signal)
+    info = await statArtifactFile(ctx, access, rawPath, request.signal)
+  } catch (error: unknown) {
+    return artifactFailureResponse(request, error, {
+      status: 404,
+      code: 'not-found',
+      message: 'Artifact not available'
+    })
   }
   // The URL parameter is a display/download name only. The media type must come
   // from the actual path so a caller cannot turn a text file into executable
   // HTML/SVG by renaming it.
-  const kind = artifactKind(path.basename(rawPath))
+  const kind = artifactKind(artifactPathBasename(rawPath))
   const headers: Record<string, string> = {
     'content-type': kind.mime,
     'content-disposition': contentDisposition(disposition, name),
@@ -351,17 +622,13 @@ async function handleRaw(ctx: HostContext, request: Request) {
   }
   let bytes
   try {
-    bytes = await ctx.fs.readBytes(target, request.signal, MAX_RAW_BYTES)
+    bytes = await readArtifactBytes(ctx, access, rawPath, info, MAX_RAW_BYTES, request.signal)
   } catch (error: unknown) {
-    if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
-    const code = errorCode(error)
-    if (code === 'FS_TOO_LARGE') {
-      return sendJson(413, {
-        code: 'too-large',
-        message: `Artifact exceeds ${MAX_RAW_BYTES} bytes`
-      })
-    }
-    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
+    return artifactFailureResponse(request, error, {
+      status: 404,
+      code: 'not-found',
+      message: 'Artifact not available'
+    })
   }
   headers['content-length'] = String(bytes.byteLength)
   return new Response(bytes, { status: 200, headers })
@@ -395,7 +662,7 @@ async function handleAttachment(ctx: HostContext, request: Request) {
   const mediaType = url.searchParams.get('mediaType')
   const image = mediaType !== null && IMAGE_MEDIA_TYPES.has(mediaType)
   const displayName = typeof recordedName === 'string' && recordedName.length > 0
-    ? path.basename(recordedName)
+    ? artifactPathBasename(recordedName)
     : image ? 'image' : 'attachment'
   let bytes
   let mime
@@ -469,29 +736,34 @@ async function handlePreview(ctx: HostContext, request: Request) {
   if (rawPath === null || rawPath.trim().length === 0) {
     return sendJson(400, { code: 'bad-request', message: 'path is required' })
   }
-  if (!path.isAbsolute(rawPath)) {
+  if (!isArtifactAbsolutePath(rawPath)) {
     return sendJson(400, { code: 'bad-request', message: 'path must be absolute' })
+  }
+  const requestedSessionId = url.searchParams.get('sessionId')
+  const sessionId = typeof requestedSessionId === 'string' && requestedSessionId.trim().length > 0
+    ? requestedSessionId
+    : null
+  const requestedHostId = readRequestedHostId(url)
+  if (requestedHostId === null) {
+    return sendJson(400, { code: 'bad-request', message: 'hostId must be non-empty and contain no NUL' })
   }
   const requestedName = url.searchParams.get('name')
   const name = typeof requestedName === 'string' && requestedName.length > 0
-    ? path.basename(requestedName)
-    : path.basename(rawPath)
-  let target
+    ? artifactPathBasename(requestedName)
+    : artifactPathBasename(rawPath)
+  let access
   let info
   try {
-    target = await ctx.fs.resolve(rawPath, { signal: request.signal })
-    info = await ctx.fs.stat(target, request.signal)
-  } catch {
-    if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
-    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
+    access = await resolveArtifactAccess(ctx, sessionId, requestedHostId.value, request.signal)
+    info = await statArtifactFile(ctx, access, rawPath, request.signal)
+  } catch (error: unknown) {
+    return artifactFailureResponse(request, error, {
+      status: 404,
+      code: 'not-found',
+      message: 'Artifact not available'
+    })
   }
-  if (info === undefined) {
-    return sendJson(404, { code: 'not-found', message: 'Artifact not available' })
-  }
-  if (info.type !== 'file') {
-    return sendJson(400, { code: 'bad-request', message: 'Artifact is not a regular file' })
-  }
-  const actualName = path.basename(rawPath)
+  const actualName = artifactPathBasename(rawPath)
   const kind = artifactKind(actualName)
   const previewKind = previewKindOf(actualName)
   const descriptor = {
@@ -505,12 +777,20 @@ async function handlePreview(ctx: HostContext, request: Request) {
   if (previewKind !== 'text') return sendJson(200, descriptor)
   let bytes
   try {
-    bytes = await ctx.fs.readByteRange(target, { offset: 0, length: PREVIEW_TEXT_BYTES }, request.signal)
+    bytes = await readArtifactRange(
+      ctx,
+      access,
+      rawPath,
+      info,
+      { offset: 0, length: PREVIEW_TEXT_BYTES },
+      request.signal
+    )
   } catch (error: unknown) {
-    if (request.signal.aborted) return sendJson(499, { code: 'aborted', message: 'request aborted' })
-    return sendJson(500, {
+    return artifactFailureResponse(request, error, {
+      status: 500,
       code: 'preview-failed',
-      message: errorMessage(error) ?? 'Preview unavailable'
+      message: 'Preview unavailable',
+      expose: true
     })
   }
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes)

@@ -61,6 +61,10 @@ interface QuickLookEntryBase {
 export interface QuickLookPathEntry extends QuickLookEntryBase {
   provided?: false
   path: string
+  /** Session that authorizes a workspace file; absent for a legacy local row. */
+  sessionId?: string
+  /** Execution host the file lives on; absent for the local host. */
+  hostId?: string
 }
 
 /** A user-provided attachment row; both URLs are prebuilt from its reference. */
@@ -202,7 +206,9 @@ export function quickLookBox(
  * @returns the cache key.
  */
 export function quickLookCacheKey(entry: QuickLookEntry): string {
-  return entry.provided === true ? `attachment:${entry.attachment.attachmentId}` : entry.path
+  return entry.provided === true
+    ? `attachment:${entry.attachment.attachmentId}`
+    : JSON.stringify([entry.path, entry.sessionId ?? null, entry.hostId ?? null])
 }
 
 /**

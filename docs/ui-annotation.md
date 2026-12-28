@@ -1297,17 +1297,19 @@ package manifest.
   even though not every node carries the attribute literally).
 - **Tooltip-like floating windows use the native session-row hover-card recipe** —
   the requirement popover (`.psa-popover`), the hover detail card
-  (`.psa-detail-card`), and the expanded note editor (`.psa-note-editor`) are
-  deliberately **not** panel cards. They copy the shell's own session-row hover
-  preview card per theme: light mode uses the shell surface/label tokens
+  (`.psa-detail-card`), the expanded note editor (`.psa-note-editor`), and the
+  composer chip hover preview (`.psa-chip-preview`) are deliberately **not**
+  panel cards. They copy the shell's own session-row hover preview card per
+  theme: light mode uses the shell surface/label tokens
   (`--dsw-alias-bg-layer-1`, label primary/secondary/tertiary), dark mode keeps
   the `#2C2C2E` recipe; both use `box-shadow: var(--dsw-shadow-lv3)`, no border,
   no `backdrop-filter`, and `--dsw-alias-label-primary` content color. The rail,
   launcher, marks, and undo toast keep the panel recipe. E2E scenario 12 discovers
   the real native hover-card stylesheet rule, measures its computed
   background/shadow, and asserts the computed background/color/shadow/border/
-  backdrop of all three surfaces match that theme's native card (light
-  `rgb(255,255,255)`, dark `rgb(44,44,46)`).
+  backdrop of the popover, detail card, and note editor match that theme's
+  native card (light `rgb(255,255,255)`, dark `rgb(44,44,46)`); the chip preview
+  uses the same per-theme surface/label recipe and shadow.
 - **Selector escaping** — candidate selectors use `globalThis.CSS` when
   available and a small fallback otherwise; the fallback escapes a leading digit
   as a hex escape (`#123abc` → `#\31 23abc`) rather than producing an invalid

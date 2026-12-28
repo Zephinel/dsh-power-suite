@@ -82,6 +82,13 @@ test('every allowlisted activity type advances; the metadata set stays outside i
   assert.equal(isSyntheticSeedEvent('session/end-seed'), true)
 })
 
+test('environment/change is activity-bearing and advances the projection', () => {
+  assert.equal(isActivityBearingEvent('environment/change'), true)
+  const state = sessionActivityProjection.init({ createdAt: 1_000 }, 0)
+  const next = sessionActivityProjection.apply(state, { type: 'environment/change', seq: 1, time: 2_000 })
+  assert.equal(next.lastActivityAt, 2_000)
+})
+
 test('a fork ignores the inherited event prefix and starts from its own creation time', () => {
   const state = sessionActivityProjection.init({ createdAt: 5_000 }, 3)
   assert.equal(sessionActivityProjection.apply(state, { type: 'turn/start', seq: 2, time: 9_000 }), state)

@@ -4,7 +4,7 @@ The suite is one DSH bundle with two halves that share no runtime code. The
 checkout keeps both halves in `src/`; `npm run build` bundles them into the
 gitignored `lib/index.js` (Host ESM) and `lib/client.js` (browser entry: ESM
 source plus `src/browser/` modules, bundled to a classic script), which are the
-entries the published package exports. `src/shared/routes.ts` owns the 16 API paths and `src/shared/protocol.ts` owns the
+entries the published package exports. `src/shared/routes.ts` owns the 17 API paths and `src/shared/protocol.ts` owns the
 settings enums/defaults, re-exported by the Host modules and imported by the
 browser half.
 Browser-side pure models live under
@@ -24,6 +24,7 @@ src/index.ts            Host entry (Node)
 │                                        GET|HEAD /api/session-artifacts.raw
 │                                        GET|HEAD /api/session-artifacts.attachment
 │                                        GET  /api/session-artifacts.preview
+├─ features/dynamic-workspaces/host.ts   POST /api/power-suite.session-attach
 ├─ features/workspace-presets/host.ts   GET  /api/workspace-presets.get
 │                                        POST /api/workspace-presets.set
 ├─ features/prompt-history/host.ts      GET  /api/prompt-history.list
@@ -83,7 +84,20 @@ ordinal. Both kinds are sorted newest-first by event sequence and live sizes are
 resolved through the filesystem; missing rows keep `missing: true` in the payload
 and the panel hides them.
 
-The workspace-file raw route serves bytes (64 MiB cap) and the preview route
+The workspace-file list, raw, and preview routes accept a `sessionId` (and an
+optional `hostId`). When DSH's `workspaceFiles` service is mounted, those
+reads use its `scopeOf()`, `stat()`, and `readBytes()` with the Session's
+authorized `WorkspaceFileScope` and `WorkspaceLocation`; the list response
+reports the selected `hostId` (`null` locally), and the browser carries the
+same Session/host scope into raw URLs, `dsh-resource://file/…?host=`
+addresses, Quick Look and relative Markdown images. A request with no
+`sessionId` keeps the legacy local `ctx.fs` path; a `hostId` without the
+`workspaceFiles` service is refused instead of read locally. Recorded paths
+are classified explicitly with the POSIX and Windows parsers (including drive,
+UNC, and literal-backslash POSIX names) rather than the Host process OS. The
+list treats only per-file not-found/not-regular failures as missing rows and
+propagates host authorization/unavailability failures. The raw route serves
+bytes (64 MiB cap) and the preview route
 returns a hover descriptor plus a bounded 16 KiB text window. The separate
 `GET|HEAD /api/session-artifacts.attachment` route serves provided attachments
 from the durable attachment store: images through the verified image read (stored
@@ -115,6 +129,22 @@ inside the click gesture, putting HTML-with-image on the clipboard (rich editors
 paste the picture, plain-text targets may receive nothing/alt); only then does
 it copy the inline image URL as text. Failures leave no acknowledgement; a
 successful copy shows the row's check state for 1.6 s.
+
+### Dynamic Workspaces
+
+`POST /api/power-suite.session-attach` is an authenticated JSON route with a
+64 KiB byte cap (`415` for other media types, `413` above the cap). It requires
+non-empty `sessionId` and `workspaceId`, resolves the Workspace through
+`ctx.workspaceRegistry.get()`, verifies the Session exists through
+`ctx.sessionQuery.readSession()` before calling the Workspace's public
+`Workspace.attachSession()` method. Unknown Workspaces or Sessions answer `404`,
+an already-owned Session (`WORKSPACE_SESSION_OWNED`) answers `409`, an
+unavailable attach method `503`; other failures report `attach-failed`. The
+browser uses this route after creating a same-folder Dynamic Workspaces row
+Session with `sessions.create({ cwd, agentPreset? })` (calling it as a service
+method), because DSH 0.4's client normalization drops `cwd` when `workspaceId`
+is also present. The browser retries an attach once; a final failure still opens
+the same-folder Session and notifies the user that it could not be attached.
 
 ### Read acknowledgements
 
@@ -248,7 +278,7 @@ Its state is folded from the committed event log on `ctx.sessionData`:
   messages/attempts; tools incl. PTC dispatch; job registered/settled; command
   runs; compaction start/end/prune/summary; subagent catalog/descriptor/policy;
   goal/todo; approvals and preset/plan/sandbox/model/permission selections;
-  working-directory/workspace/deliverable/schedule changes; team traffic;
+  working-directory/workspace/environment/deliverable/schedule changes; team traffic;
   image/offload; feedback; inbox splice; LLM retry; tool-workflow agent/run
   progress; and `hook/invoked`/`hook/result`, kept for forward compatibility).
   The explicit `NON_ACTIVITY_EVENT_TYPES` (`request/header`, `request/context`,
@@ -408,7 +438,7 @@ card and any other shell surface reading the aliases follow too; each keeps its
 own geometry); dark mode keeps the shell's dark recipe. The same
 theme-following recipe is used by the other plugin tooltip-like surfaces
 (Artifact Quick Look, prompt-history cards, and the annotation
-popover/detail/note surfaces).
+popover/detail/note surfaces and composer chip hover preview).
 Running & recent row titles and minor icons use the native Workspace
 title/icon tokens in light mode (brand glyph stays primary; dark unchanged), and
 the plugin hover card uses a 320 px width. The figures come from the injected `sessions` service's
@@ -887,6 +917,9 @@ re-open a card the user just dismissed.
   style.
 - Missing/unknown data is hidden or explained; it is never rendered as a dead
   artifact row or a fake interrupted state.
+- Session workspace artifact reads for a remote execution host go through
+  DSH's authorized `workspaceFiles` scope; a `hostId` is never resolved by
+  falling back to the local filesystem.
 - Pure state derivation lives in feature modules and is covered by
   `node:test`; UI wiring stays in `src/client.js`.
 - The update notice is a `shell.overlay` seat: it never inserts nodes into the

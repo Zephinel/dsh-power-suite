@@ -53,7 +53,7 @@ import {
   isImageArtifact,
   openArtifactPreview
 } from './urls.ts'
-import type { ArtifactSidebarRight, SessionArtifact, SessionArtifactList } from './urls.ts'
+import type { ArtifactSidebarRight, ArtifactUrlScope, SessionArtifact, SessionArtifactList } from './urls.ts'
 import { artifactsRowIsForSidebar } from './row-scope.ts'
 
 /** Namespace-bound translate seat used by the panel and the action. */
@@ -67,6 +67,8 @@ export interface ArtifactsFilesActionProps {
   t: ArtifactsTranslate
   sidebarRight: ArtifactSidebarRight
   sessionId?: string
+  /** Execution host the Files page is showing; absent for the local host. */
+  hostId?: string
   [key: string]: unknown
 }
 
@@ -75,6 +77,7 @@ export interface ArtifactsPanelProps {
   sessionId: string
   t: ArtifactsTranslate
   sidebarRight: ArtifactSidebarRight
+  hostId?: string
   onBack?: () => void
   [key: string]: unknown
 }
@@ -226,7 +229,7 @@ function normalizeArtifact(value: unknown): SessionArtifact | null {
 /** Normalize the list payload without trusting the Host shape. */
 function readArtifactList(value: unknown): SessionArtifactList {
   const record = asRecord(value)
-  if (record === null) return { artifacts: [], origin: null }
+  if (record === null) return { artifacts: [], origin: null, hostId: null }
   const artifacts: SessionArtifact[] = []
   if (Array.isArray(record.artifacts)) {
     for (const entry of record.artifacts) {
@@ -234,7 +237,11 @@ function readArtifactList(value: unknown): SessionArtifactList {
       if (artifact !== null) artifacts.push(artifact)
     }
   }
-  return { artifacts, origin: typeof record.origin === 'string' ? record.origin : null }
+  return {
+    artifacts,
+    origin: typeof record.origin === 'string' ? record.origin : null,
+    hostId: typeof record.hostId === 'string' && record.hostId.length > 0 ? record.hostId : null
+  }
 }
 
 /**
@@ -303,18 +310,22 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
    * (lazily loaded and rounded), the generic file outline otherwise. A
    * thumbnail that fails to load falls back to the outline so a row never
    * shows a broken-image glyph.
-   * @param props - row and Host origin.
+   * @param props - row, Host origin and Session/host scope.
    * @returns the img or icon element.
    */
-  function ArtifactGlyph(props: { artifact: SessionArtifact, origin: string | null }): ReactElement {
-    const { artifact, origin } = props
+  function ArtifactGlyph(props: {
+    artifact: SessionArtifact
+    origin: string | null
+    scope: ArtifactUrlScope
+  }): ReactElement {
+    const { artifact, origin, scope } = props
     const [failed, setFailed] = React.useState(false)
     if (!isImageArtifact(artifact) || failed) {
       return React.createElement('span', { className: 'dsa-icon' }, FileIcon())
     }
     return React.createElement('img', {
       className: 'dsa-thumb',
-      src: artifactUrl(artifact, 'inline', origin),
+      src: artifactUrl(artifact, 'inline', origin, scope),
       alt: '',
       loading: 'lazy',
       decoding: 'async',
@@ -361,6 +372,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
    */
   function ArtifactsPanel(props: ArtifactsPanelProps): ReactElement {
     const { sessionId, t, sidebarRight } = props
+    const propHostId = typeof props.hostId === 'string' && props.hostId.length > 0 ? props.hostId : null
     // Optional: rendered by the Files-pane overlay so the list has a Back
     // affordance next to its own count/filter/refresh tools.
     const onBack = typeof props.onBack === 'function' ? props.onBack : null
@@ -375,12 +387,19 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
     const filterWrapRef: MutableRefObject<HTMLElement | null> = React.useRef<HTMLElement | null>(null)
     const filterMenuRef: MutableRefObject<HTMLElement | null> = React.useRef<HTMLElement | null>(null)
 
+    /** Session and execution-host scope for every URL this view builds. */
+    function artifactScope(): ArtifactUrlScope {
+      return { sessionId, hostId: propHostId ?? payload?.hostId ?? null }
+    }
+
     React.useEffect(() => {
       let active = true
       const controller = new AbortController()
       setPhase('loading')
       setFailure('')
-      fetch(appUrl(LIST_ROUTE) + `?sessionId=${encodeURIComponent(sessionId)}`, {
+      const query = `?sessionId=${encodeURIComponent(sessionId)}`
+        + (propHostId === null ? '' : `&hostId=${encodeURIComponent(propHostId)}`)
+      fetch(appUrl(LIST_ROUTE) + query, {
         signal: controller.signal,
         credentials: 'same-origin',
         headers: { accept: 'application/json' }
@@ -414,7 +433,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
         active = false
         controller.abort()
       }
-    }, [sessionId, reload])
+    }, [sessionId, propHostId, reload])
 
     // A different Session starts from the whole list, so a filter cannot hide
     // every new row.
@@ -454,7 +473,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
      * @returns void
      */
     function onCopy(artifact: SessionArtifact): void {
-      copyText(artifactUrl(artifact, 'inline', payload?.origin ?? null)).then((copied) => {
+      copyText(artifactUrl(artifact, 'inline', payload?.origin ?? null, artifactScope())).then((copied) => {
         if (!copied) return
         const key = artifactKey(artifact)
         setCopiedPath(key)
@@ -471,7 +490,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
      */
     function onCopyContent(artifact: SessionArtifact): void {
       const key = artifactKey(artifact)
-      copyArtifactContent(artifact, payload?.origin ?? null).then((copied) => {
+      copyArtifactContent(artifact, payload?.origin ?? null, artifactScope()).then((copied) => {
         if (!copied) return
         setCopiedContentKey(key)
         window.setTimeout(() => {
@@ -493,7 +512,13 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
         window.open(attachmentUrl(artifact, 'inline', payload?.origin ?? null), '_blank', 'noopener,noreferrer')
         return
       }
-      openArtifactPreview(sidebarRight, sessionId, artifact, payload?.origin ?? null)
+      openArtifactPreview(
+        sidebarRight,
+        sessionId,
+        artifact,
+        payload?.origin ?? null,
+        artifactScope().hostId ?? null
+      )
     }
 
     // Artifacts that no longer exist cannot be opened or downloaded; the
@@ -609,6 +634,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
       const key = artifactKey(artifact)
       const provided = artifact.provided
       const contentKind = artifactContentKind(artifact)
+      const scope = artifactScope()
       const facts = provided
         ? [t('meta.provided')]
         : [artifact.presented ? t('meta.presented') : t('meta.generated'), t('meta.turn', { turn: artifact.turn })]
@@ -631,9 +657,13 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
               ...typeof artifact.height === 'number' ? { 'data-artifact-height': String(artifact.height) } : {}
             }
           : { 'data-artifact-path': artifact.path }),
-        'data-artifact-name': artifact.name
+        'data-artifact-name': artifact.name,
+        'data-artifact-session': sessionId,
+        ...typeof scope.hostId === 'string' && scope.hostId.length > 0
+          ? { 'data-artifact-host': scope.hostId }
+          : {}
       },
-      React.createElement(ArtifactGlyph, { artifact, origin }),
+      React.createElement(ArtifactGlyph, { artifact, origin, scope }),
       React.createElement('div', { className: 'dsa-main' },
         React.createElement('div', { className: 'dsa-name', title: provided ? artifact.name : artifact.path }, artifact.name),
         React.createElement('div', { className: 'dsa-meta' }, facts.join(' · ')),
@@ -650,7 +680,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
           className: 'dsa-action',
           title: t('action.download'),
           'aria-label': t('action.download'),
-          href: artifactUrl(artifact, 'attachment', origin),
+          href: artifactUrl(artifact, 'attachment', origin, scope),
           download: artifact.name
         }, RemixGlyph(REMIX_DOWNLOAD_LINE, 16)),
         contentKind === 'none' ? null : React.createElement('button', {
@@ -710,6 +740,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
   function ArtifactsFilesAction(props: ArtifactsFilesActionProps): ReactElement {
     const { t, sidebarRight } = props
     const slotSessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+    const filesHostId = typeof props.hostId === 'string' && props.hostId.length > 0 ? props.hostId : undefined
     const [state, dispatch] = React.useReducer(filesArtifactsReduce, undefined, filesArtifactsInitialState)
     const phase = state.phase
     const open = phase === 'opening' || phase === 'open'
@@ -864,6 +895,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
       'aria-pressed': open ? 'true' : 'false',
       'aria-expanded': open ? 'true' : 'false',
       'aria-controls': 'psfa-artifacts-view',
+      'data-ps-files-host': filesHostId,
       onClick: () => dispatch({ type: 'toggle' })
     }, TrayIcon({ size: 18 }))
 
@@ -883,6 +915,7 @@ export function createArtifactsComponents(deps: ArtifactsComponentsDeps): Artifa
         sessionId,
         t,
         sidebarRight,
+        ...filesHostId === undefined ? {} : { hostId: filesHostId },
         onBack: () => dispatch({ type: 'toggle' })
       })), content)
       : null

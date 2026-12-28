@@ -45,7 +45,7 @@ the code the Host runs after `npm run build` and a restart (the Host loads
                             #   composer-gallery, draft-attachments, dynamic-workspaces,
                             #   hover-quick-look, interrupted-sessions, prompt-history, settings,
                             #   sidebar-width, ui-annotation, update-check, workspace-presets)
-  src/shared/routes.ts      # cross-half route contract (16 API paths)
+  src/shared/routes.ts      # cross-half route contract (17 API paths)
   src/host/document-store.ts # shared durable-document module for the JSON stores
   src/host/context.ts        # minimal structural Host context
   src/host/errors.ts         # unknown-thrown-value helpers

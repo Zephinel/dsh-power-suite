@@ -98,6 +98,15 @@ export interface WorkspacePresetsContext {
   uiWorkspace: WorkspaceUiPatch
 }
 
+/** The narrow Client face needed to resolve a Workspace default preset. */
+export interface WorkspacePresetLookupContext {
+  remote: {
+    agentPresets: {
+      list(): Promise<WorkspacePresetRosterResult>
+    }
+  }
+}
+
 /** Runtime modules the menu icon closes over. */
 export interface WorkspacePresetsDeps {
   React: typeof import('react')
@@ -176,6 +185,65 @@ async function readWorkspacePreset(
 }
 
 /**
+ * Read the Agent preset roster for preset lookup.
+ * @param ctx - client root context.
+ * @returns the roster or a failure.
+ */
+async function readPresetRoster(
+  ctx: WorkspacePresetLookupContext
+): Promise<{ ok: true, presets: WorkspacePresetRow[] } | { ok: false }> {
+  try {
+    const result = await ctx.remote.agentPresets.list()
+    if (result.ok === true) {
+      const record = asRecord(result.value)
+      const rows = record !== null && Array.isArray(record.presets) ? record.presets : []
+      const presets: WorkspacePresetRow[] = []
+      for (const row of rows) {
+        const preset = normalizePreset(row)
+        if (preset !== null) presets.push(preset)
+      }
+      return { ok: true, presets }
+    }
+    if (result.error !== undefined && result.error !== null && result.error.code === 'gateway/invocation-unavailable') {
+      return { ok: true, presets: [] }
+    }
+    return { ok: false }
+  } catch {
+    return { ok: false }
+  }
+}
+
+/**
+ * Read one Workspace's default preset and check that it is still usable.
+ *
+ * A stale or broken preference must never break New Session, so an
+ * unresolvable store or a broken roster answer yields null and the caller
+ * falls back to the user's global default.
+ * @param ctx - Client remote face carrying the Agent preset roster.
+ * @param appUrl - absolute route builder for the current page.
+ * @param workspaceId - Workspace identity.
+ * @returns a usable preset id, or null.
+ */
+export async function usableWorkspacePreset(
+  ctx: WorkspacePresetLookupContext,
+  appUrl: (relative: string) => string,
+  workspaceId: string
+): Promise<string | null> {
+  let preset
+  try {
+    preset = await readWorkspacePreset(appUrl, workspaceId)
+  } catch {
+    return null
+  }
+  if (preset === null) return null
+  const roster = await readPresetRoster(ctx)
+  if (roster.ok !== true) return null
+  const row = roster.presets.find((entry) => entry.id === preset)
+  if (row === undefined || row.broken !== undefined) return null
+  return preset
+}
+
+/**
  * Store or clear one Workspace's default preset.
  * @param appUrl - absolute route builder for the current page.
  * @param workspaceId - Workspace identity.
@@ -245,35 +313,6 @@ export function createWorkspacePresets(deps: WorkspacePresetsDeps): WorkspacePre
     React.createElement('rect', { x: 3.5, y: 5, width: 17, height: 14, rx: 4 }),
     React.createElement('path', { d: 'M8 10h8' }),
     React.createElement('path', { d: 'M8 14h5' }))
-  }
-
-  /**
-   * Read the Agent preset roster for the menu.
-   * @param ctx - client root context.
-   * @returns the roster or a failure.
-   */
-  async function readPresetRoster(
-    ctx: WorkspacePresetsContext
-  ): Promise<{ ok: true, presets: WorkspacePresetRow[] } | { ok: false }> {
-    try {
-      const result = await ctx.remote.agentPresets.list()
-      if (result.ok === true) {
-        const record = asRecord(result.value)
-        const rows = record !== null && Array.isArray(record.presets) ? record.presets : []
-        const presets: WorkspacePresetRow[] = []
-        for (const row of rows) {
-          const preset = normalizePreset(row)
-          if (preset !== null) presets.push(preset)
-        }
-        return { ok: true, presets }
-      }
-      if (result.error !== undefined && result.error !== null && result.error.code === 'gateway/invocation-unavailable') {
-        return { ok: true, presets: [] }
-      }
-      return { ok: false }
-    } catch {
-      return { ok: false }
-    }
   }
 
   /**
@@ -374,36 +413,6 @@ export function createWorkspacePresets(deps: WorkspacePresetsDeps): WorkspacePre
         }]
       }
     }), 'power-suite: workspace default preset menu')
-  }
-
-  /**
-   * Read one workspace's default preset and check that it is still usable.
-   *
-   * A stale or broken preference must never break New Session, so an
-   * unresolvable store or a broken roster answer yields null and the caller
-   * falls back to the user's global default.
-   * @param ctx - client root context.
-   * @param appUrl - absolute route builder for the current page.
-   * @param workspaceId - Workspace identity.
-   * @returns a usable preset id, or null.
-   */
-  async function usableWorkspacePreset(
-    ctx: WorkspacePresetsContext,
-    appUrl: (relative: string) => string,
-    workspaceId: string
-  ): Promise<string | null> {
-    let preset
-    try {
-      preset = await readWorkspacePreset(appUrl, workspaceId)
-    } catch {
-      return null
-    }
-    if (preset === null) return null
-    const roster = await readPresetRoster(ctx)
-    if (roster.ok !== true) return null
-    const row = roster.presets.find((entry) => entry.id === preset)
-    if (row === undefined || row.broken !== undefined) return null
-    return preset
   }
 
   /**
