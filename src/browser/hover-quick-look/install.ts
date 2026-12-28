@@ -28,7 +28,8 @@ import {
   quickLookBasename,
   quickLookBox,
   quickLookCacheFresh,
-  quickLookCacheKey
+  quickLookCacheKey,
+  shouldQuickLookDismissOnScroll
 } from './model.ts'
 import type {
   QuickLookAttachment,
@@ -1045,11 +1046,15 @@ export function installQuickLook(ctx: HoverQuickLookContext, deps: HoverQuickLoo
       if (quickLookTraversalContains(event.clientX, event.clientY)) return
       scheduleQuickLookClose(QUICKLOOK_ROW_EXIT_FALLBACK)
     }
-    const onClose = (event: QuickLookEvent): void => {
+    const onScroll = (event: QuickLookEvent): void => {
       const card = quickLookState.card
-      if (card !== null && isQuickLookNode(event.target) && card.contains(event.target)) return
-      closeQuickLook()
+      if (card === null) return
+      const targetInsideCard = isQuickLookNode(event.target) && card.contains(event.target)
+      const pointer = quickLookState.lastPointer
+      const pointerInsideCard = pointer !== null && quickLookCardDistance(pointer.x, pointer.y) === 0
+      if (shouldQuickLookDismissOnScroll(targetInsideCard, pointerInsideCard)) closeQuickLook()
     }
+    const onResize = (): void => closeQuickLook()
     const onMove = (event: QuickLookPointerEvent): void => {
       quickLookState.lastPointer = { x: event.clientX, y: event.clientY }
       if (quickLookState.phase === 'opening' || quickLookState.phase === 'switching') {
@@ -1115,22 +1120,22 @@ export function installQuickLook(ctx: HoverQuickLookContext, deps: HoverQuickLoo
     document.addEventListener('mouseover', onOver, true)
     document.addEventListener('mousedown', onDismiss, true)
     document.addEventListener('mouseout', onOut, true)
-    document.addEventListener('scroll', onClose, true)
+    document.addEventListener('scroll', onScroll, true)
     document.addEventListener('mousemove', onMove, true)
     document.addEventListener('keydown', onKey)
     document.documentElement.addEventListener('mouseleave', onWindowLeave)
     window.addEventListener('blur', onWindowLeave)
-    window.addEventListener('resize', onClose)
+    window.addEventListener('resize', onResize)
     return () => {
       document.removeEventListener('mouseover', onOver, true)
       document.removeEventListener('mouseout', onOut, true)
       document.removeEventListener('mousedown', onDismiss, true)
-      document.removeEventListener('scroll', onClose, true)
+      document.removeEventListener('scroll', onScroll, true)
       document.removeEventListener('mousemove', onMove, true)
       document.removeEventListener('keydown', onKey)
       document.documentElement.removeEventListener('mouseleave', onWindowLeave)
       window.removeEventListener('blur', onWindowLeave)
-      window.removeEventListener('resize', onClose)
+      window.removeEventListener('resize', onResize)
       closeQuickLook()
     }
   }, 'power-suite: quick look listeners')

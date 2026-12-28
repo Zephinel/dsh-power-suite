@@ -123,6 +123,25 @@ export const QUICKLOOK_CARD_EXIT_DELAY = 300
 export const QUICKLOOK_OPEN_DELAY = 420
 
 /**
+ * Whether one scroll event dismisses the Quick Look card.
+ *
+ * A scroll whose target is inside the card is the preview's own scrolling and
+ * never dismisses it. A scroll outside the card (including a scroll chain from
+ * the preview reaching the page behind it) also leaves the card open while the
+ * pointer is inside it, so the reader never loses a preview they are pointing
+ * at.
+ * @param targetInsideCard - whether the scroll target is a descendant of the card.
+ * @param pointerInsideCard - whether the last known pointer position is inside the card.
+ * @returns true when the scroll should close the card.
+ */
+export function shouldQuickLookDismissOnScroll(
+  targetInsideCard: boolean,
+  pointerInsideCard: boolean
+): boolean {
+  return !targetInsideCard && !pointerInsideCard
+}
+
+/**
  * Parse the remembered preview box without trusting localStorage.
  * @param raw - stored JSON text, or null.
  * @returns the saved size, or null when the value is unusable.

@@ -16,7 +16,7 @@ export const QUICKLOOK_CSS = `
 .dsa-quicklook-name{font-size:14px;font-weight:500;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsa-quicklook-meta{color:var(--dsw-static-neutral-bluish-400,#adb2b8);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
 .dsa-quicklook-body{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:transparent}
-.dsa-quicklook-layer{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:transparent}
+.dsa-quicklook-layer{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;overscroll-behavior:contain;background:transparent}
 .dsa-quicklook-layer-media{align-items:center}
 .dsa-quicklook-layer .dsa-quicklook-image,.dsa-quicklook-layer .dsa-quicklook-media{margin:auto}
 .dsa-quicklook-text{margin:0;padding:16px 20px;box-sizing:border-box;align-self:stretch;width:100%;font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11.5px;line-height:17px;white-space:pre-wrap;word-break:break-word;color:var(--dsw-static-neutral-bluish-300,#cfd3d6)}
@@ -41,7 +41,7 @@ export const QUICKLOOK_CSS = `
 .dsa-md ul,.dsa-md ol{margin:0 0 9px;padding-left:20px}
 .dsa-md li{margin:0 0 2px}
 .dsa-md blockquote{margin:0 0 9px;padding:0 0 0 10px;border-left:2px solid var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-secondary)}
-.dsa-md pre{margin:0 0 9px;padding:8px 10px;overflow:auto;border-radius:6px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));font-size:11px;line-height:16px}
+.dsa-md pre{margin:0 0 9px;padding:8px 10px;overflow:auto;overscroll-behavior:contain;border-radius:6px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));font-size:11px;line-height:16px}
 .dsa-md code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11.5px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));padding:0 3px;border-radius:3px}
 .dsa-md pre code{background:transparent;padding:0;font-size:inherit}
 .dsa-md a{color:var(--dsw-alias-link);text-decoration:none}
@@ -50,7 +50,7 @@ export const QUICKLOOK_CSS = `
 .dsa-md img{display:block;max-width:100%;height:auto;margin:0 0 9px;border-radius:4px}
 .dsa-md table{border-collapse:collapse;margin:0 0 9px;font-size:11.5px;max-width:100%}
 .dsa-md th,.dsa-md td{border:1px solid var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));padding:3px 7px;text-align:left;vertical-align:top}
-.dsa-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11.5px;line-height:17.5px;white-space:pre;display:block;padding:16px 20px;color:var(--dsw-alias-label-secondary);align-self:stretch;width:100%;box-sizing:border-box;overflow:auto}
+.dsa-code{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11.5px;line-height:17.5px;white-space:pre;display:block;padding:16px 20px;color:var(--dsw-alias-label-secondary);align-self:stretch;width:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}
 .dsa-code .tok-comment{color:var(--dsw-alias-label-tertiary);font-style:italic}
 .dsa-code .tok-string{color:var(--dsw-alias-state-success-primary)}
 .dsa-code .tok-keyword{color:var(--dsw-alias-state-business-primary)}

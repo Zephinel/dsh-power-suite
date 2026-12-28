@@ -221,7 +221,9 @@ files surface rather than an artifacts-only one.
 
 The card keeps itself open while the pointer is inside it, so long previews can
 be read and scrolled: the card body is a scroll view and its own scrolling does
-not dismiss it.
+not dismiss it. Scrollable preview layers contain overscroll, and even a scroll
+that chains to the page behind the card does not dismiss it while the pointer
+remains inside the card.
 
 Hover handoff follows the safe-polygon pattern used by Floating UI's
 `useHover`/Radix HoverCard: the source row, the card, and the rectangle between
