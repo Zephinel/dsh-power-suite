@@ -6,6 +6,8 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Changed
 
 - **Shortcut-modifier labels now follow the actual platform.** The prompt-history settings row no longer shows dual labels such as `⌘ / Ctrl` or `⌥ / Alt`. macOS shows `⌘ Command`, `⌥ Option`, `⌃ Control` and `⇧ Shift`; Windows and Linux show `Ctrl`, `Alt` and `Shift`, with the duplicate Control option hidden because the primary option already is Ctrl. A synced `ctrl` value still shows the primary Ctrl option selected on those platforms, and `shortcutText` uses `⌃ + ↑ / ↓` for Control on macOS. The stored mode values are unchanged; the group hint drops the cross-platform label explanation. Added `test/settings-modifier.test.js`.
@@ -17,7 +19,8 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
-- **DSH 0.4.0 compatibility.** Workspace default preset routing now resolves a Session only through confirmed Workspace membership (`ctx.workspaceRegistry.resolveBySession()`); directory guessing and delayed retries are gone, so an ungrouped Session is never assigned a Workspace default and browser-created Sessions keep the explicit preset path. Host-side application is best-effort when membership is already recorded at `agent/created`. The associated service keys in client inject declarations use `remote:agentPresets` and `uiSession:sessionStatus` (the previous dotted keys were only silently normalized by 0.4), and `engines.dsh` now requires `^0.4.0-rc.1`. Gate: Node **467/467** (39 files); `npm run check` passes (106 TypeScript modules, 30 Markdown files, pack 85 entries); build index.js 838.9 kB, client.js 972.2 kB.
+- **Quick Look stays open while scrolling a code preview.** Scrollable preview layers now contain overscroll, and the dismiss-on-scroll path ignores a scroll whose target is inside the card or whose last pointer position is inside it. Scrolling a code file to an edge or chaining a scroll to the page behind no longer removes the preview while the pointer is still inside the card. Added `shouldQuickLookDismissOnScroll` with unit coverage.
+- **DSH 0.4.0 compatibility.** Workspace default preset routing now resolves a Session only through confirmed Workspace membership (`ctx.workspaceRegistry.resolveBySession()`); directory guessing and delayed retries are gone, so an ungrouped Session is never assigned a Workspace default and browser-created Sessions keep the explicit preset path. Host-side application is best-effort when membership is already recorded at `agent/created`. The associated service keys in client inject declarations use `remote:agentPresets` and `uiSession:sessionStatus` (the previous dotted keys were only silently normalized by 0.4), and `engines.dsh` now requires `^0.4.0-rc.1`. Gate: Node **469/469** (40 files); `npm run check` passes (106 TypeScript modules, 30 Markdown files, pack 87 entries); build index.js 838.9 kB, client.js 972.8 kB.
 
 ## [0.2.3] - 2026-12-17
 

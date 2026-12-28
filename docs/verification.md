@@ -39,10 +39,10 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 ### Current gates (2026-12-28, Node 24.24.0)
 
 - `npm run build`: **`lib/index.js` 838.9 kB** (Host ESM bundle, including the bundled zod) and
-  **`lib/client.js` 972.2 kB** (ESM `src/client.js` + `src/browser/` bundled to a
+  **`lib/client.js` 972.8 kB** (ESM `src/client.js` + `src/browser/` bundled to a
   classic-script IIFE); `lib/` is gitignored and
   rebuilt by `npm run check` and by `npm pack`'s `prepare`.
-- `npm test`: **467 tests, 467 passed, 0 failed**, **39 test files** (in a
+- `npm test`: **469 tests, 469 passed, 0 failed**, **40 test files** (in a
   `git archive` copy without `.git` one release-verification CLI test is
   skipped) — Host
   stores/routes plus browser-side derivations, the atmosphere motion model, the
@@ -68,13 +68,13 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   resolve, shipped relative links stay inside `package.json` `files`, zero
   personal `/Users/<name>/` paths in shipped docs, and no non-portable `> [!`
   alerts in `README.md`).
-- `npm run check`: passed (`106 TypeScript modules, 1 JavaScript module(s), 39 test files`);
+- `npm run check`: passed (`106 TypeScript modules, 1 JavaScript module(s), 40 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
-  `current=0.2.3`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 467-test Node suite, and the release-notes gate (`0.2.3; 6 highlights, 6 English`),
+  `current=0.3.0`) and built-browser smoke (8 injects), local docs/hygiene checks,
+  the 469-test Node suite, and the release-notes gate (`0.3.0; 5 highlights, 5 English`),
   then `pack:check`.
-- `npm run pack:check`: **85 files**; inspect the file list rather than the byte totals
+- `npm run pack:check`: **87 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
 - Isolated served bundle: the boot graph lists the client bundle URL; the served
   bundle equals the installed package file plus only its source-map trailer, the
@@ -95,7 +95,7 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   shipped `lib/client.js` in a vm, asserts the DSH module id and calls the factory
   (`inject`/`apply`) — the source e2e bundle alone no longer stands in for the
   artifact.
-- `npm run check:release`: **PASS** — 85 packaged files installed into a throwaway
+- `npm run check:release`: **PASS** — 87 packaged files installed into a throwaway
   `$DSH_HOME`; it deletes `lib/` first so `npm pack` must rebuild it through
   `prepare`, then the packed `lib/` matches the fresh build, every other packed
   file is byte-identical to the tarball and the checkout, and the mounted `power-suite`
@@ -3617,3 +3617,10 @@ through CDP in the suite.
 - **GitHub Release and notes**: https://github.com/Zephinel/dsh-power-suite/releases/tag/v0.2.3 exists (title `0.2.3 — 2026-12-17`); both tag-pinned raw notes URLs return 200 and match the committed Chinese and English files.
 - **Market observation**: both configured indexes still show defaultVersion `0.2.2` after publication; docs state the refresh policy only. A fresh independent post-publish verifier is run on this record before the final result is announced.
 - **Post-publish independent verification**: PASS (fresh read-only reviewer `power-postpublish-verifier`): tag `v0.2.3` → `1c9b6360c2dab9750be7282d5d46325ebd14ec0a`, publish run `49974168580`, npm `latest` = 0.2.3 with provenance, the registry tarball installed/booted/uninstalled in a throwaway `DSH_HOME`, both tag-pinned notes and the GitHub Release matched, and both configured markets still show defaultVersion 0.2.2. No findings.
+
+## 2026-12-28 — 0.3.0 release preparation
+
+- **Version and docs**: the release commit raises `package.json` / `package-lock.json` to **0.3.0**, moves the `Unreleased` entries under `## [0.3.0] - 2026-12-28`, and adds `release-notes/0.3.0.md` / `.en.md` with five highlights each. README pair status/install pins, development, limitations and update-check release-state sentences now name 0.3.0. The release notes and README status summarize cross-Session prompt-history search, platform shortcut labels, DSH 0.4.0-rc.1 compatibility and the Quick Look scroll fix.
+- **Quick Look regression evidence**: `node test/hover-quick-look.test.js` 2/2; `node test/browser/quicklook-scroll.e2e.mjs` 8 checks passed, 10/10 repeated runs; the same test fails on pre-fix source at the outside-scroll-while-pointer-inside assertion. A fresh read-only reviewer `review-quicklook-r3` returned PASS with no blocking or important findings after the final test-stabilization commit `1dbef39`; main CI run `52287838072` on that HEAD passed.
+- **Gate**: `npm run check` PASS — Node **469/469**, **40 test files**, **106 TypeScript modules**, 1 JavaScript module, docs links **30** Markdown files, release-notes **0.3.0** (5 highlights, 5 English), pack **87** entries; build host **838.9 kB**, client **972.8 kB**; `npm run check:release-notes`, `node scripts/check-docs-audit.mjs --scan` (6 host-version claims match `0.4.0-rc.1`), `node scripts/check-publish-manifest.mjs`, `npm run check:release` and `git diff --check` pass; `npm run check:release` verified **87 packaged files**. The release-note approval hash, pre-tag independent verification and publish result are recorded separately once they occur.
+- **Evidence boundary**: release preparation changes versions, CHANGELOG, release notes and docs only; the product code is the reviewed `main` tree at `1dbef39`. The full live sidebar browser suite was not re-run for this preparation; marketplace index state is not asserted as current and is recorded from observation after publication.
