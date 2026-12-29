@@ -72,10 +72,10 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
 - `npm run check`: passed (`108 TypeScript modules, 1 JavaScript module(s), 43 test files`);
   it builds `lib/` first, then runs syntax checks, strict/Host/browser typechecks,
   package-manifest validation, the built-entry smoke (update route reports
-  `current=0.3.0`) and built-browser smoke (8 injects), local docs/hygiene checks,
-  the 503-test Node suite, and the release-notes gate (`0.3.0; 5 highlights, 5 English`),
+  `current=0.3.1`) and built-browser smoke (8 injects), local docs/hygiene checks,
+  the 503-test Node suite, and the release-notes gate (`0.3.1; 1 highlight, 1 English`),
   then `pack:check`.
-- `npm run pack:check`: **87 files**; inspect the file list rather than the byte totals
+- `npm run pack:check`: **89 files**; inspect the file list rather than the byte totals
   (they shift with any packed edit and vary by platform/npm version).
 - Isolated served bundle: the boot graph lists the client bundle URL; the served
   bundle equals the installed package file plus only its source-map trailer, the
@@ -96,12 +96,13 @@ node scripts/check-release-verification.mjs --verify # release commit only: inde
   shipped `lib/client.js` in a vm, asserts the DSH module id and calls the factory
   (`inject`/`apply`) — the source e2e bundle alone no longer stands in for the
   artifact.
-- `npm run check:release`: **PASS** — 87 packaged files installed into a throwaway
+- `npm run check:release`: local pre-release gate (not in CI; requires `dsh` + `pnpm`
+  and a clean committed tree) — packs the tree, verifies the current **89**
+  packaged files against the checkout, then installs them into a throwaway
   `$DSH_HOME`; it deletes `lib/` first so `npm pack` must rebuild it through
-  `prepare`, then the packed `lib/` matches the fresh build, every other packed
-  file is byte-identical to the tarball and the checkout, and the mounted `power-suite`
-  Loader row, the boot graph, the served client bundle and clean uninstall pass
-  (requires `dsh` + `pnpm`; intentionally not in CI).
+  `prepare`, checks the packed `lib/` against the fresh build, every other packed
+  file byte-for-byte, and verifies the mounted `power-suite` Loader row, the boot
+  graph, the served client bundle and a clean uninstall.
 - `node scripts/release-notes-approval.mjs --verify`: the tagged commit's
   `Release-Notes-Review: sha256=<hash>` line is required before publishing
   (covered by `test/release-notes-approval.test.js`).
@@ -3634,3 +3635,9 @@ through CDP in the suite.
 - **Pre-tag independent verification**: fresh read-only `ps-pretag-verifier` returned **APPROVE** with no findings: it re-ran `npm run check` (Node 469/469, 40 test files, 87 pack entries, host 838.9 kB, client 972.8 kB), `npm run check:release` (87 packaged files verified), docs/notes/approval/audit/manifest checks, the Quick Look unit and 10/10 browser regression, and verified the release commit tree.
 - **Market observation**: after publication both configured indexes still list `versions[0].version` `0.2.3` for this package (observed via the Awesome DSH Plugin jsDelivr catalog and `dshopen.org` index JSON). Docs state only the refresh policy and never claim a market currently has 0.3.0.
 - **Post-publish independent verification**: fresh read-only `ps-postpublish-verifier` returned **PASS** with no findings while the working tree was at `247c16f`. It independently confirmed npm `latest` 0.3.0, version endpoint 200, provenance, `gitHead`, the registry tarball's matching SHA-512/integrity and 87 entries, installation/composition/boot/uninstall in a throwaway `DSH_HOME`, both tag-pinned raw notes, the GitHub Release body, manifest/notes/approval/docs-audit/release-verification gates, `npm run check` and `npm run check:release` on the tag clone, and both market indexes still at 0.2.3. It left the repository unchanged; tag `v0.3.0` still points at release commit `3bad41f`.
+
+## 2026-12-29 — 0.3.1 release preparation
+
+- **Version and docs**: the release preparation raises `package.json` / `package-lock.json` to **0.3.1**, moves the `Unreleased` entries under `## [0.3.1] - 2026-12-29`, and adds `release-notes/0.3.1.md` / `.en.md` with one highlight each ("fixed known issues" / "修复已知问题"). README pair status/install pins, development, limitations, update-check release-state sentences and maintenance metadata now name 0.3.1. The release notes state only that known issues were fixed; the README status summarizes Dynamic Workspaces same-folder Session creation on DSH 0.4, remote execution-host files in Session artifacts and Quick Look, annotation light-theme floating surfaces and environment-change activity.
+- **Gate**: `npm run check` PASS — Node **503/503**, **43 test files**, **108 TypeScript modules**, 1 JavaScript module, docs links **30** Markdown files, release-notes **0.3.1** (1 highlight, 1 English), pack **89** entries; build host **850.2 kB**, client **980.0 kB**; `npm run check:docs-links`, `npm run check:release-notes`, `node scripts/check-docs-audit.mjs --scan` (6 host-version claims match `0.4.0-rc.1`), `node scripts/check-publish-manifest.mjs` (`@zephinel/dsh-power-suite@0.3.1`), `npm run pack:check` (89 entries) and `git diff --check` pass.
+- **Evidence boundary**: release preparation changes versions, CHANGELOG, release notes, docs and maintenance metadata only; the product code is the reviewed tree at `a34fdbe`. `npm run check:release` was not run because it requires a clean committed tree and these release-preparation changes are intentionally uncommitted; it is deferred until after the release commit. No new browser suite was run for this preparation. The release-note approval hash, independent pre-tag verification and publish result are recorded separately once they occur; no release result is asserted here.

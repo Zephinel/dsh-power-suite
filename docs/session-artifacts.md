@@ -89,6 +89,9 @@ DSH's `workspaceFiles` service instead of the Host's local filesystem. Provided
 attachments still live in the Host's local attachment store. Recorded Windows
 drive and UNC artifact paths are recognized even when the Host process is not
 running on Windows; POSIX paths use the POSIX parser even on a Windows Host.
+A leading `//` follows the Windows UNC convention, and literal backslashes in
+POSIX names are preserved by path resolution, list, raw and preview handling
+but normalized in native `dsh-resource://` addresses.
 
 ### User-provided attachments
 

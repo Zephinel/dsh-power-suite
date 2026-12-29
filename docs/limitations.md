@@ -3,7 +3,7 @@
 ## Packaging
 
 - This checkout is installed as a local `link:` bundle in a DSH profile, and
-  the package is published on npm as `0.3.0` (see
+  the package is published on npm as `0.3.1` (see
   [CHANGELOG.md](../CHANGELOG.md)). `npm run build` bundles `src/` into the
   gitignored `lib/` entries (Host ESM plus the browser entry bundled to a classic
   script); the npm
@@ -32,6 +32,10 @@
   must match, and unavailable or unauthorized hosts fail instead of falling
   back to the local filesystem. Provided attachments remain local to the Host's
   attachment store.
+- **Path spelling edges.** A path that starts with `//` is treated as a
+  Windows UNC path. POSIX filenames containing a literal backslash are
+  preserved by path resolution, list, raw and preview handling, but the native
+  `dsh-resource://file/...` address normalizes backslashes to slashes.
 - **Only images get a list thumbnail.** Non-image provided files show the file
   icon in the list. Quick Look previews provided images, media, and text-like
   files, but provided PDF/Office/archive files show its unavailable state.
@@ -110,7 +114,7 @@
 ## Update notice
 
 - **Silent until a newer version is published.** The currently published release
-  (`0.3.0`) is its own `latest`, so installs on the latest stable release see no
+  (`0.3.1`) is its own `latest`, so installs on the latest stable release see no
   prompt until a newer stable version is published. A blocked `registry.npmjs.org`
   or `raw.githubusercontent.com` also means silence, not an error.
 - **It never updates anything.** **更新** only opens the bundle's Plugin detail
@@ -281,6 +285,10 @@
   same-folder Session still opens, the card notifies that it could not be
   attached to the Workspace, and the Session may not appear under that Workspace
   until moved.
+- **The Session attach route enforces its body cap after DSH accepts the
+  request.** The route itself reads at most 64 KiB, but it is a buffered Fetch
+  route, so DSH's bridge buffers the request body before dispatch. The route is
+  owner-authenticated.
 - **Parent disclosure state is per page.** Each parent's show/hide of its
   subagent children is not persisted; only the two bucket folds are.
 - **Current highlight is decorative.** The open Session's card row, its owning

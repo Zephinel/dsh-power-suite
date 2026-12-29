@@ -94,8 +94,10 @@ addresses, Quick Look and relative Markdown images. A request with no
 `sessionId` keeps the legacy local `ctx.fs` path; a `hostId` without the
 `workspaceFiles` service is refused instead of read locally. Recorded paths
 are classified explicitly with the POSIX and Windows parsers (including drive,
-UNC, and literal-backslash POSIX names) rather than the Host process OS. The
-list treats only per-file not-found/not-regular failures as missing rows and
+UNC, and literal-backslash POSIX names) rather than the Host process OS; a
+leading `//` follows the Windows UNC convention, and native `dsh-resource://`
+addresses normalize literal backslashes. The list treats only per-file
+not-found/not-regular failures as missing rows and
 propagates host authorization/unavailability failures. The raw route serves
 bytes (64 MiB cap) and the preview route
 returns a hover descriptor plus a bounded 16 KiB text window. The separate
